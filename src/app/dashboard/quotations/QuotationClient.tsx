@@ -8,6 +8,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
 import { DashboardMain } from "@/components/layout/DashboardShell";
+import { startRouteProgress } from "@/components/layout/RouteHeaderContext";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { FormActions } from "@/components/ui/FormActions";
@@ -594,39 +595,45 @@ export function QuotationClient({
           <PageToolbarActions>
             {activeSavedQuote ? (
               activeSavedQuote.project_id ? (
-                <Tooltip label="Open linked project workspace">
+                <Tooltip
+                  label="Open linked project workspace"
+                  className={toolbarButtonClass}
+                >
                   <Link
                     href={`/dashboard/${activeSavedQuote.project_id}`}
-                    className={`btn-primary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 ${toolbarButtonClass}`}
+                    className="btn-primary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
                   >
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     Workspace
                   </Link>
                 </Tooltip>
               ) : (
-                <Tooltip label="Accept deal and launch project workspace">
+                <Tooltip
+                  label="Accept deal and launch project workspace"
+                  className={toolbarButtonClass}
+                >
                   <Button
                     type="button"
                     size="sm"
-                    className={toolbarButtonClass}
+                    className="w-full"
                     onClick={() => setLaunchTarget(activeSavedQuote)}
                     aria-label="Launch project"
                   >
-                    <Rocket className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                    <Rocket className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     Launch
                   </Button>
                 </Tooltip>
               )
             ) : null}
             {FEATURES.invoices ? (
-              <Tooltip label="Final payment invoice">
+              <Tooltip label="Final payment invoice" className={toolbarButtonClass}>
                 <Link
                   href={
                     activeSavedQuote
                       ? `/dashboard/invoices?from=${encodeURIComponent(activeSavedQuote.id)}`
                       : "/dashboard/invoices"
                   }
-                  className={`btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 ${toolbarButtonClass}`}
+                  className="btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
                 >
                   <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   Invoice
@@ -634,6 +641,7 @@ export function QuotationClient({
               </Tooltip>
             ) : null}
             <Tooltip
+              className={toolbarButtonClass}
               label={
                 canSave
                   ? draftRevision > 0
@@ -646,40 +654,40 @@ export function QuotationClient({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 loading={saving}
                 disabled={!canSave}
                 onClick={() => void handleSave()}
                 aria-label="Save quotation"
               >
-                <Save className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-                Save
+                {!saving && <Save className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                {saving ? "Saving…" : "Save"}
               </Button>
             </Tooltip>
-            <Tooltip label="Start a new quotation">
+            <Tooltip label="Start a new quotation" className={toolbarButtonClass}>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 onClick={requestNewDraft}
                 aria-label="Reset quotation"
               >
-                <RotateCcw className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 New
               </Button>
             </Tooltip>
-            <Tooltip label="Download PDF">
+            <Tooltip label="Download PDF" className={toolbarButtonClass}>
               <Button
                 type="button"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 loading={exporting}
                 onClick={() => void handleExportPdf()}
                 aria-label="Export PDF"
               >
-                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-                PDF
+                {!exporting && <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                {exporting ? "Exporting…" : "PDF"}
               </Button>
             </Tooltip>
           </PageToolbarActions>
@@ -694,7 +702,8 @@ export function QuotationClient({
             onLoad={handleLoadSaved}
             onRevision={requestRevision}
             onFinalInvoice={(item) => {
-              window.location.assign(
+              startRouteProgress();
+              router.push(
                 `/dashboard/invoices?from=${encodeURIComponent(item.id)}`
               );
             }}
@@ -1269,8 +1278,8 @@ export function QuotationClient({
             onClick={() => void handleExportPdf()}
             aria-label="Export PDF"
           >
-            <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-            PDF
+            {!exporting && <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+            {exporting ? "Exporting…" : "PDF"}
           </Button>
           {canSave ? (
             <Button
@@ -1282,8 +1291,8 @@ export function QuotationClient({
               onClick={() => void handleSave()}
               aria-label="Save quotation"
             >
-              <Save className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-              Save
+              {!saving && <Save className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {saving ? "Saving…" : "Save"}
             </Button>
           ) : null}
         </div>

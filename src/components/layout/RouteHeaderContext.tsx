@@ -22,10 +22,16 @@ type RouteHeaderContextValue = {
 const RouteHeaderContext = createContext<RouteHeaderContextValue | null>(null);
 
 export const OPEN_COMMAND_PALETTE_EVENT = "aphogato:open-command-palette";
+export const START_ROUTE_PROGRESS_EVENT = "aphogato:route-progress-start";
 
 export function triggerCommandPalette() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
+}
+
+export function startRouteProgress() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(START_ROUTE_PROGRESS_EVENT));
 }
 
 export function RouteHeaderProvider({

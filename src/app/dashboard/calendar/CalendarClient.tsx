@@ -292,7 +292,6 @@ export function CalendarClient({
             updated.client_name
           );
           toast.success("Event updated");
-          router.refresh();
         } else {
           const res = await fetch("/api/calendar/events", {
             method: "POST",
@@ -317,7 +316,6 @@ export function CalendarClient({
             created.client_name
           );
           toast.success("Event created");
-          router.refresh();
         }
         setModalOpen(false);
         setEditingEvent(null);
@@ -335,7 +333,7 @@ export function CalendarClient({
         setSaving(false);
       }
     },
-    [editingEvent, saveEventIncome, router]
+    [editingEvent, saveEventIncome]
   );
 
   const financeEvents: FinanceEventOption[] = useMemo(
@@ -421,13 +419,12 @@ export function CalendarClient({
       setDeleteDialogOpen(false);
       closePanel();
       toast.success("Event deleted");
-      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete");
     } finally {
       setDeleting(false);
     }
-  }, [panelEvent, closePanel, router]);
+  }, [panelEvent, closePanel]);
 
   const confirmDelete = useCallback(() => {
     guardSensitiveAction(() => void executeDelete(), {
@@ -491,40 +488,46 @@ export function CalendarClient({
           Calendar
         </h1>
         <PageToolbarActions>
-          <Tooltip label="Export social media schedule graphic (Story & Feed)">
+          <Tooltip
+            label="Export social media schedule graphic (Story & Feed)"
+            className={toolbarButtonClass}
+          >
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className={toolbarButtonClass}
+              className="w-full"
               aria-label="Export social media schedule graphic"
               onClick={() => setSocialModalOpen(true)}
             >
-              <Camera className="h-3.5 w-3.5 mr-1.5 inline" aria-hidden />
+              <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden />
               Social Image
             </Button>
           </Tooltip>
-          <Tooltip label="Export beautified Excel schedule (.xlsx)">
+          <Tooltip
+            label="Export beautified Excel schedule (.xlsx)"
+            className={toolbarButtonClass}
+          >
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className={toolbarButtonClass}
+              className="w-full"
               loading={exportingExcel}
               disabled={exportingExcel}
               aria-label="Export beautified Excel schedule"
               onClick={() => void handleExportExcel()}
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5 inline" aria-hidden />
-              Excel
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {exportingExcel ? "Exporting…" : "Excel"}
             </Button>
           </Tooltip>
-          <Tooltip label="Export schedule as PDF">
+          <Tooltip label="Export schedule as PDF" className={toolbarButtonClass}>
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className={toolbarButtonClass}
+              className="w-full"
               loading={exporting}
               disabled={exporting}
               aria-label="Export schedule as PDF"
@@ -553,41 +556,45 @@ export function CalendarClient({
                 .finally(() => setExporting(false));
               }}
             >
-              <Download className="h-3.5 w-3.5 mr-1.5 inline" aria-hidden />
-              PDF
+              {!exporting && <Download className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {exporting ? "Exporting…" : "PDF"}
             </Button>
           </Tooltip>
           {FEATURES.googleCalendarSync ? (
             isGoogleConnected ? (
-            <Tooltip label="Sync all events to Google Calendar">
+            <Tooltip
+              label="Sync all events to Google Calendar"
+              className={toolbarButtonClass}
+            >
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 loading={syncing}
-                className={toolbarButtonClass}
+                className="w-full"
                 aria-label="Sync all events to Google Calendar"
                 onClick={handleGlobalSync}
               >
-                Sync all
-                {unsyncedCount > 0 ? ` (${unsyncedCount})` : ""}
+                {syncing
+                  ? "Syncing…"
+                  : `Sync all${unsyncedCount > 0 ? ` (${unsyncedCount})` : ""}`}
               </Button>
             </Tooltip>
           ) : (
-            <Tooltip label="Connect Google Calendar">
+            <Tooltip label="Connect Google Calendar" className={toolbarButtonClass}>
               <ConnectGoogleCalendarButton
                 isOAuthConfigured={isOAuthConfigured}
-                className={toolbarButtonClass}
+                fullWidth
               />
             </Tooltip>
           )
           ) : null}
-          <Tooltip label="Create new calendar event">
+          <Tooltip label="Create new calendar event" className={toolbarButtonClass}>
             <Button
               type="button"
               size="sm"
               onClick={() => openNewEvent()}
-              className={toolbarButtonClass}
+              className="w-full"
               aria-label="Create new calendar event"
             >
               New event

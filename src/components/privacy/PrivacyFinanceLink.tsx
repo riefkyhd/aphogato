@@ -49,7 +49,11 @@ export function PrivacyFinanceLink({
         if (financeIsActive(pathname)) onActiveTap?.();
       }}
     >
-      {icon ? <span className="shrink-0">{icon}</span> : null}
+      {icon ? (
+        <span className="shrink-0 inline-flex items-center justify-center">
+          {icon}
+        </span>
+      ) : null}
       {!collapsed ? <span className="truncate flex-1">{label}</span> : null}
       {showLocked ? (
         <Lock

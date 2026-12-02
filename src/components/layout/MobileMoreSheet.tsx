@@ -87,7 +87,7 @@ export function MobileMoreSheet({
                     onClick={onClose}
                     onActiveTap={onClose}
                     className={cn(
-                      "min-h-[52px] px-5 py-3 text-[13px] uppercase tracking-label",
+                      "w-full gap-3 min-h-[52px] px-5 py-3 text-[13px] uppercase tracking-label",
                       active && "bg-bg-primary/60 text-text-primary font-medium"
                     )}
                   />
@@ -124,7 +124,7 @@ export function MobileMoreSheet({
             <SignOutButton
               showIcon
               onClick={onClose}
-              className="w-full min-h-[48px] justify-start text-[13px]"
+              className="w-full min-h-[48px] justify-start gap-3 text-[13px]"
             />
           </div>
         </nav>

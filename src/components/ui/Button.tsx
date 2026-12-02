@@ -40,7 +40,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={cn(
           base,
-          "inline-flex items-center justify-center gap-2",
+          "inline-flex items-center justify-center gap-2 transition-all enabled:active:scale-[0.98]",
           "disabled:opacity-50 disabled:cursor-not-allowed",
           sizeClasses[size],
           className

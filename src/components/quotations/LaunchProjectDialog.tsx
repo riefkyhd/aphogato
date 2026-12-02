@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight, Calendar, CheckCircle2, DollarSign, Package } from "lucide-react";
+import { startRouteProgress } from "@/components/layout/RouteHeaderContext";
 import { Button } from "@/components/ui/Button";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { formatMoney } from "@/lib/finance/formatMoney";
@@ -86,6 +87,7 @@ export function LaunchProjectDialog({
       if (onLaunched) {
         onLaunched(data.projectId);
       } else {
+        startRouteProgress();
         router.push(data.projectUrl);
       }
     } catch (err) {
@@ -231,8 +233,8 @@ export function LaunchProjectDialog({
             disabled={launching}
             className="w-full sm:w-auto"
           >
-            Launch Project
-            <ArrowRight className="h-4 w-4 ml-1.5" aria-hidden />
+            {launching ? "Launching…" : "Launch Project"}
+            {!launching && <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />}
           </Button>
         </div>
       </div>

@@ -36,7 +36,7 @@ export function Tooltip({
   label: string;
   children: React.ReactNode;
   className?: string;
-  side?: "top" | "bottom";
+  side?: "top" | "bottom" | "right";
   delayMs?: number;
 }) {
   const touchLike = useTouchLike();
@@ -68,8 +68,23 @@ export function Tooltip({
     if (!anchor) return;
 
     const rect = anchor.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
     const tooltipHeight = tooltipRef.current?.offsetHeight ?? 0;
+    const tooltipWidth = tooltipRef.current?.offsetWidth ?? 0;
+
+    if (side === "right") {
+      const top = Math.min(
+        Math.max(rect.top + rect.height / 2, VIEWPORT_PADDING + tooltipHeight / 2),
+        window.innerHeight - VIEWPORT_PADDING - tooltipHeight / 2
+      );
+      const fitsRight =
+        rect.right + GAP_PX + tooltipWidth <= window.innerWidth - VIEWPORT_PADDING;
+      const left = fitsRight ? rect.right + GAP_PX : rect.left - GAP_PX;
+      const translateX = fitsRight ? "0" : "-100%";
+      setCoords({ top, left, translateX, translateY: "-50%" });
+      return;
+    }
+
+    const centerX = rect.left + rect.width / 2;
     let effectiveSide = side;
     if (
       side === "top" &&
@@ -88,7 +103,6 @@ export function Tooltip({
       effectiveSide === "top" ? rect.top - GAP_PX : rect.bottom + GAP_PX;
     const translateY = effectiveSide === "top" ? "-100%" : "0";
 
-    const tooltipWidth = tooltipRef.current?.offsetWidth ?? 0;
     const halfWidth = tooltipWidth / 2;
     const minCenter = VIEWPORT_PADDING + halfWidth;
     const maxCenter = window.innerWidth - VIEWPORT_PADDING - halfWidth;

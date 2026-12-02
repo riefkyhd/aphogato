@@ -5,7 +5,8 @@ import { useUserPreferencesContext } from "@/components/preferences/UserPreferen
 import { FEATURES } from "@/lib/features";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { PageLoadingOverlay } from "@/components/PageLoadingOverlay";
+import { startRouteProgress } from "@/components/layout/RouteHeaderContext";
+import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
 import { ClientNameInput } from "@/components/clients/ClientNameInput";
 import { ServiceTagSelector } from "@/components/common/ServiceTagSelector";
 import {
@@ -82,8 +83,9 @@ export function NewProjectForm() {
       }
       toast.success("Project created");
       setPhase("opening");
+      markProjectsStatusDirty();
+      startRouteProgress();
       router.push(`/dashboard/${json.id}`);
-      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unknown error");
       setPhase("idle");
@@ -91,10 +93,6 @@ export function NewProjectForm() {
   }
 
   return (
-    <>
-      {phase === "opening" && (
-        <PageLoadingOverlay message="Opening your new project…" />
-      )}
     <form onSubmit={handleSubmit} className="space-y-6" aria-busy={busy}>
       <div>
         <Label htmlFor="name">Project name</Label>
@@ -192,6 +190,5 @@ export function NewProjectForm() {
         </Button>
       </FormActions>
     </form>
-    </>
   );
 }

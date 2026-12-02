@@ -34,7 +34,7 @@ export function DashboardSidebar({
 
   const itemBaseClass = (active: boolean) =>
     cn(
-      "group relative flex items-center h-9 rounded-[2px] text-[12px] tracking-[0.02em] transition-colors",
+      "group relative flex w-full items-center h-9 rounded-[2px] text-[12px] tracking-[0.02em] transition-all active:scale-[0.98]",
       collapsed ? "justify-center px-0" : "gap-2.5 px-2.5",
       active
         ? "bg-bg-elevated text-text-primary font-medium"
@@ -50,7 +50,11 @@ export function DashboardSidebar({
 
   const wrapTooltip = (label: string, node: React.ReactNode) => {
     if (!collapsed) return node;
-    return <Tooltip label={label}>{node}</Tooltip>;
+    return (
+      <Tooltip label={label} side="right" className="w-full">
+        {node}
+      </Tooltip>
+    );
   };
 
   return (
@@ -104,15 +108,15 @@ export function DashboardSidebar({
 
       {/* Grouped Navigation */}
       <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
-        {groups.map((group) => (
+        {groups.map((group, groupIdx) => (
           <div key={group.id}>
             {!collapsed ? (
               <p className="px-2.5 mb-1.5 text-[10px] uppercase tracking-[0.12em] text-text-muted">
                 {group.label}
               </p>
-            ) : (
-              <div className="mx-2 mb-2 border-t border-border/70 first:hidden" />
-            )}
+            ) : groupIdx > 0 ? (
+              <div className="mx-2 mb-2 border-t border-border/70" />
+            ) : null}
 
             <ul className="space-y-0.5">
               {group.items.map((item) => {

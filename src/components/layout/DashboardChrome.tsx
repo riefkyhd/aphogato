@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { DashboardTodayReminder } from "@/app/dashboard/DashboardTodayReminder";
 import { CommandPalette } from "@/components/CommandPalette";
 import {
@@ -14,6 +14,7 @@ import { DashboardTopbar } from "@/components/layout/DashboardTopbar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
 import { RouteHeaderProvider } from "@/components/layout/RouteHeaderContext";
+import { TopRouteProgressBar } from "@/components/layout/TopRouteProgressBar";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { FEATURES } from "@/lib/features";
 import type { CalendarEvent } from "@/lib/types";
@@ -76,6 +77,9 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <RouteHeaderProvider>
+      <Suspense fallback={null}>
+        <TopRouteProgressBar />
+      </Suspense>
       <div
         className="flex min-h-dvh bg-bg-primary text-text-primary"
         style={

@@ -284,6 +284,7 @@ export function QuotationArchive({
                           <Tooltip label="Delete from archive">
                             <IconButton
                               onClick={() => onRequestDelete(item)}
+                              loading={deletingId === item.id}
                               disabled={deletingId === item.id}
                               label={`Delete ${item.quote_number}`}
                               className="hover:text-status-editing"

@@ -3,7 +3,6 @@
 import { Images } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
 import { DashboardMain } from "@/components/layout/DashboardShell";
@@ -75,7 +74,6 @@ export function ProjectBoardClient({
 }: {
   initialProjects: BoardProject[];
 }) {
-  const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
 
   useEffect(() => {
@@ -125,7 +123,6 @@ export function ProjectBoardClient({
           nextStatus;
         toast.success(`Moved to ${label}`);
         markProjectsStatusDirty();
-        router.refresh();
       } catch (err) {
         setProjects((prev) =>
           prev.map((p) =>
@@ -140,7 +137,7 @@ export function ProjectBoardClient({
         setDragOverColumn(null);
       }
     },
-    [projects, router]
+    [projects]
   );
 
   const handleDrop = useCallback(

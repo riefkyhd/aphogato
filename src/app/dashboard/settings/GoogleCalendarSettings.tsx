@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -16,11 +16,17 @@ export function GoogleCalendarSettings({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isConnected = initialConnected;
+  const [isConnected, setIsConnected] = useState(initialConnected);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  useEffect(() => {
+    setIsConnected(initialConnected);
+  }, [initialConnected]);
 
   const finishOAuthFlow = useCallback(
     (message: { type: "success" } | { type: "error"; text: string }) => {
       if (message.type === "success") {
+        setIsConnected(true);
         toast.success("Google account connected");
       } else {
         toast.error(message.text);
@@ -80,10 +86,12 @@ export function GoogleCalendarSettings({
           <Button
             type="button"
             variant="secondary"
+            loading={disconnecting}
+            disabled={disconnecting}
             className="w-full sm:w-auto"
             onClick={handleDisconnect}
           >
-            Disconnect
+            {disconnecting ? "Disconnecting…" : "Disconnect"}
           </Button>
         </div>
       ) : (
@@ -114,6 +122,7 @@ export function GoogleCalendarSettings({
   );
 
   async function handleDisconnect() {
+    setDisconnecting(true);
     try {
       const res = await fetch("/api/calendar/settings", { method: "DELETE" });
       const json = await res.json();
@@ -121,12 +130,14 @@ export function GoogleCalendarSettings({
         toast.error(json.error ?? "Failed to disconnect");
         return;
       }
+      setIsConnected(false);
       toast.success("Google account disconnected");
-      router.refresh();
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to disconnect"
       );
+    } finally {
+      setDisconnecting(false);
     }
   }
 }

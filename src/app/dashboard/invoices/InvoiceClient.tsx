@@ -148,18 +148,20 @@ export function InvoiceClient({
             </p>
           </div>
           <PageToolbarActions>
-            <Tooltip label="Download PDF">
+            <Tooltip label="Download PDF" className={toolbarButtonClass}>
               <Button
                 type="button"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 loading={exporting}
                 disabled={!selectedQuotation}
                 onClick={() => void handleExportPdf()}
                 aria-label="Export invoice PDF"
               >
-                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-                PDF
+                {!exporting && (
+                  <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                )}
+                {exporting ? "Exporting…" : "PDF"}
               </Button>
             </Tooltip>
           </PageToolbarActions>
@@ -518,8 +520,10 @@ export function InvoiceClient({
               onClick={() => void handleExportPdf()}
               aria-label="Export invoice PDF"
             >
-              <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-              PDF
+              {!exporting && (
+                <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              )}
+              {exporting ? "Exporting…" : "PDF"}
             </Button>
           </div>
         ) : null}

@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FEATURES } from "@/lib/features";
 import { DashboardMain } from "@/components/layout/DashboardShell";
-import { useSyncRouteHeader } from "@/components/layout/RouteHeaderContext";
+import {
+  startRouteProgress,
+  useSyncRouteHeader,
+} from "@/components/layout/RouteHeaderContext";
+import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
 import { BackNavLink } from "@/components/BackNavLink";
 import { ArrowLeft, FileText, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
@@ -71,6 +75,10 @@ export function ProjectDetailClient({
   const { guardSensitiveAction } = usePrivacyLockContext();
   const [projectState, setProjectState] = useState(project);
   const [photos, setPhotos] = useState(initialPhotos);
+  const [linkedIncomeState, setLinkedIncomeState] =
+    useState<IncomeEntry | null>(initialIncome);
+  const [linkedExpensesState, setLinkedExpensesState] =
+    useState<ExpenseEntry[]>(initialExpenses);
   const [currentStage, setCurrentStage] = useState<PhotoStage>("proof");
   const [activeTab, setActiveTab] = useState<ProjectWorkspaceTab>("photos");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -81,6 +89,14 @@ export function ProjectDetailClient({
   useEffect(() => {
     setProjectState(project);
   }, [project]);
+
+  useEffect(() => {
+    setLinkedIncomeState(initialIncome);
+  }, [initialIncome]);
+
+  useEffect(() => {
+    setLinkedExpensesState(initialExpenses);
+  }, [initialExpenses]);
 
   useSyncRouteHeader({
     title: projectState.name,
@@ -101,16 +117,16 @@ export function ProjectDetailClient({
     setPhotos(next);
   }, []);
 
-  const refreshProjectPhotos = useCallback(() => {
-    router.refresh();
-  }, [router]);
+  const markProjectMutated = useCallback(() => {
+    markProjectsStatusDirty();
+  }, []);
 
   const applyServerPhotos = useCallback(
     (next: Photo[]) => {
       setPhotosFromServer(next);
-      refreshProjectPhotos();
+      markProjectMutated();
     },
-    [setPhotosFromServer, refreshProjectPhotos]
+    [setPhotosFromServer, markProjectMutated]
   );
 
   useSyncServerPhotos(initialPhotos, setPhotos);
@@ -118,7 +134,7 @@ export function ProjectDetailClient({
   const upload = useProjectPhotoUpload(
     projectState.id,
     setPhotosFromServer,
-    refreshProjectPhotos,
+    markProjectMutated,
     faceSearchActive,
     projectState.storage_provider === "imagekit"
       ? "imagekit"
@@ -202,7 +218,7 @@ export function ProjectDetailClient({
       setPhotos((prev) => prev.filter((p) => !manage.manageSelected.has(p.id)));
       manage.clear();
       setDeleteDialogOpen(false);
-      refreshProjectPhotos();
+      markProjectMutated();
     } catch {
       toast.error("Failed to delete photos");
     } finally {
@@ -212,7 +228,7 @@ export function ProjectDetailClient({
     photosToDelete,
     projectState.id,
     manage,
-    refreshProjectPhotos,
+    markProjectMutated,
   ]);
 
   const confirmDeleteProject = useCallback(async () => {
@@ -229,8 +245,9 @@ export function ProjectDetailClient({
         }
         toast.success("Project deleted");
         setDeleteProjectOpen(false);
+        markProjectMutated();
+        startRouteProgress();
         router.push("/dashboard/galleries");
-        router.refresh();
       } catch {
         toast.error("Failed to delete project");
       } finally {
@@ -243,7 +260,7 @@ export function ProjectDetailClient({
     } else {
       void runDelete();
     }
-  }, [projectState.id, guardSensitiveAction, router]);
+  }, [projectState.id, guardSensitiveAction, markProjectMutated, router]);
 
   const setCoverFromSelection = useCallback(async () => {
     const selectedIds = Array.from(manage.manageSelected);
@@ -264,12 +281,13 @@ export function ProjectDetailClient({
         return;
       }
       setProjectState(normalizeProject(json.project as Project));
+      markProjectMutated();
       toast.success("Cover photo updated");
       manage.clear();
     } catch {
       toast.error("Failed to update cover photo");
     }
-  }, [manage, projectState.id]);
+  }, [manage, markProjectMutated, projectState.id]);
 
   const isCloudinaryProject =
     projectState.storage_provider !== "imagekit" &&
@@ -563,8 +581,8 @@ export function ProjectDetailClient({
               project={projectState}
               event={initialEvent}
               quotation={initialQuotation}
-              initialExpenses={initialExpenses}
-              onExpensesChanged={refreshProjectPhotos}
+              initialExpenses={linkedExpensesState}
+              onExpensesChanged={setLinkedExpensesState}
             />
           </section>
         )}
@@ -584,8 +602,33 @@ export function ProjectDetailClient({
               project={projectState}
               event={initialEvent}
               quotation={initialQuotation}
-              income={initialIncome}
-              onIncomeUpdated={refreshProjectPhotos}
+              income={linkedIncomeState}
+              onPaymentStatusChange={(status) =>
+                setProjectState((prev) => ({ ...prev, payment_status: status }))
+              }
+              onIncomeUpdated={(nextPaidIdr) =>
+                setLinkedIncomeState((prev) =>
+                  prev
+                      ? { ...prev, amount: nextPaidIdr }
+                      : {
+                          id: "local-income",
+                          entry_date: new Date().toISOString().slice(0, 10),
+                          amount: nextPaidIdr,
+                          currency: initialQuotation?.currency || "IDR",
+                          exchange_rate_to_idr:
+                            initialQuotation?.exchange_rate_to_idr || 1,
+                          exchange_rate_date: new Date()
+                            .toISOString()
+                            .slice(0, 10),
+                          original_amount: null,
+                          client_name: projectState.client_name ?? "",
+                          description: projectState.name,
+                          event_id: initialEvent?.id ?? null,
+                          notes: null,
+                          created_at: new Date().toISOString(),
+                        }
+                )
+              }
             />
           </section>
         )}
@@ -600,9 +643,12 @@ export function ProjectDetailClient({
             cloudinaryUsage={cloudinaryUsage}
             cloudinaryUsageLoading={cloudinaryUsageLoading}
             imageKitProject={imageKitProject}
-            onProjectUpdated={setProjectState}
+            onProjectUpdated={(next) => {
+              setProjectState(next);
+              markProjectMutated();
+            }}
             onPhotosUpdated={setPhotosFromServer}
-            onFolderRenamed={refreshProjectPhotos}
+            onFolderRenamed={markProjectMutated}
             onRequestDelete={() => setDeleteProjectOpen(true)}
           />
         </div>

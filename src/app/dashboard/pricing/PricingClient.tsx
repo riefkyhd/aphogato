@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
@@ -66,14 +66,6 @@ export function PricingClient({
     setEditing(null);
   };
 
-  const reload = useCallback(async () => {
-    const res = await fetch("/api/pricing");
-    const json = await res.json();
-    if (res.ok && Array.isArray(json)) {
-      setItems(json as PriceListItem[]);
-    }
-  }, []);
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmedName = name.trim();
@@ -109,11 +101,17 @@ export function PricingClient({
           notes: notes.trim() || null,
         }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as PriceListItem & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Failed to save item");
+      if (editing) {
+        setItems((prev) =>
+          prev.map((row) => (row.id === json.id ? json : row))
+        );
+      } else {
+        setItems((prev) => [...prev, json]);
+      }
       toast.success(editing ? "Item updated" : "Item added");
       resetForm();
-      await reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -154,7 +152,6 @@ export function PricingClient({
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error ?? "Failed to delete");
-        await reload();
       },
     });
   }
@@ -164,6 +161,7 @@ export function PricingClient({
     const swapIdx = idx + direction;
     if (idx < 0 || swapIdx < 0 || swapIdx >= items.length) return;
 
+    const previous = items;
     const other = items[swapIdx];
     const itemOrder = item.sort_order;
     const otherOrder = other.sort_order;
@@ -176,7 +174,7 @@ export function PricingClient({
     });
 
     try {
-      await Promise.all([
+      const [firstRes, secondRes] = await Promise.all([
         fetch(`/api/pricing/${item.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -188,8 +186,11 @@ export function PricingClient({
           body: JSON.stringify({ sort_order: itemOrder }),
         }),
       ]);
+      if (!firstRes.ok || !secondRes.ok) {
+        throw new Error("Failed to reorder");
+      }
     } catch {
-      await reload();
+      setItems(previous);
       toast.error("Failed to reorder");
     }
   }
@@ -264,13 +265,10 @@ export function PricingClient({
           </div>
           <PageToolbarActions>
             {FEATURES.quotations ? (
-            <Tooltip label="Create client quotation">
+            <Tooltip label="Create client quotation" className={toolbarButtonClass}>
               <Link
                 href="/dashboard/quotations"
-                className={cn(
-                  "btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5",
-                  toolbarButtonClass
-                )}
+                className="btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 Quotation
@@ -278,46 +276,45 @@ export function PricingClient({
             </Tooltip>
             ) : null}
             {FEATURES.invoices ? (
-            <Tooltip label="Final payment invoice">
+            <Tooltip label="Final payment invoice" className={toolbarButtonClass}>
               <Link
                 href="/dashboard/invoices"
-                className={cn(
-                  "btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5",
-                  toolbarButtonClass
-                )}
+                className="btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
               >
                 <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 Invoice
               </Link>
             </Tooltip>
             ) : null}
-            <Tooltip label="Export as CSV">
+            <Tooltip label="Export as CSV" className={toolbarButtonClass}>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 onClick={handleExportCsv}
                 disabled={activeCount === 0}
                 aria-label="Export CSV"
               >
-                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 CSV
               </Button>
             </Tooltip>
-            <Tooltip label="Export as PDF">
+            <Tooltip label="Export as PDF" className={toolbarButtonClass}>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 loading={exporting}
                 onClick={() => void handleExportPdf()}
                 disabled={activeCount === 0}
                 aria-label="Export PDF"
               >
-                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-                PDF
+                {!exporting && (
+                  <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                )}
+                {exporting ? "Exporting…" : "PDF"}
               </Button>
             </Tooltip>
           </PageToolbarActions>
@@ -415,12 +412,14 @@ export function PricingClient({
                 Cancel
               </Button>
             )}
-            <Button type="submit" loading={saving}>
-              {editing ? (
+            <Button type="submit" loading={saving} disabled={saving}>
+              {saving ? (
+                editing ? "Saving…" : "Adding…"
+              ) : editing ? (
                 "Save changes"
               ) : (
                 <>
-                  <Plus className="h-4 w-4 mr-1.5" aria-hidden />
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden />
                   Add item
                 </>
               )}

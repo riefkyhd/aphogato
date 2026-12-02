@@ -30,7 +30,7 @@ export function PhotoViewToggle({
           aria-pressed={view === "grid"}
           aria-label="Grid view"
           className={cn(
-            "p-2 transition-colors",
+            "inline-flex items-center justify-center p-2 transition-colors",
             view === "grid"
               ? "bg-bg-elevated text-text-primary"
               : "bg-bg-secondary text-text-muted hover:text-text-secondary"
@@ -46,7 +46,7 @@ export function PhotoViewToggle({
           aria-pressed={view === "list"}
           aria-label="List view"
           className={cn(
-            "p-2 transition-colors",
+            "inline-flex items-center justify-center p-2 transition-colors",
             view === "list"
               ? "bg-bg-elevated text-text-primary"
               : "bg-bg-secondary text-text-muted hover:text-text-secondary"

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,18 @@ export function NavigatingLink({
   children: React.ReactNode;
   loadingLabel?: string;
 }) {
+  const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isNavigating) return;
+    const timer = setTimeout(() => setIsNavigating(false), 8_000);
+    return () => clearTimeout(timer);
+  }, [isNavigating]);
 
   return (
     <Link

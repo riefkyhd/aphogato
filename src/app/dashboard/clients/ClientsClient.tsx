@@ -3,7 +3,6 @@
 import { format, parseISO } from "date-fns";
 import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
 import { Button } from "@/components/ui/Button";
@@ -21,14 +20,13 @@ import { useConfirmAction } from "@/lib/hooks/useConfirmAction";
 import { useUndoableDelete } from "@/lib/hooks/useUndoableDelete";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import type { ClientBookEntry } from "@/lib/clients/clientBookStats";
-import type { ClientSocialAccount } from "@/lib/types";
+import type { Client, ClientSocialAccount } from "@/lib/types";
 
 export function ClientsClient({
   initialClients,
 }: {
   initialClients: ClientBookEntry[];
 }) {
-  const router = useRouter();
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [clients, setClients] = useState(initialClients);
   const [name, setName] = useState("");
@@ -107,9 +105,20 @@ export function ClientsClient({
     }
   }, [pendingReset, resetForm]);
 
-  const refreshClients = useCallback(() => {
-    router.refresh();
-  }, [router]);
+  const upsertClient = useCallback((saved: Client) => {
+    setClients((prev) => {
+      const existing = prev.find((row) => row.id === saved.id);
+      const nextEntry: ClientBookEntry = {
+        ...saved,
+        projectCount: existing?.projectCount ?? 0,
+        lastEventDate: existing?.lastEventDate ?? null,
+      };
+      const filtered = prev.filter((row) => row.id !== saved.id);
+      return [...filtered, nextEntry].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      );
+    });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -135,11 +144,11 @@ export function ClientsClient({
           social_accounts: socialAccounts,
         }),
       });
-      const json = await parseJsonResponse<{ error?: string }>(res);
+      const json = await parseJsonResponse<Client & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error ?? "Failed to save client");
+      upsertClient(json);
       toast.success(editing ? "Client updated" : "Client added");
       resetForm();
-      refreshClients();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -210,7 +219,6 @@ export function ClientsClient({
         });
         const json = await parseJsonResponse<{ error?: string }>(res);
         if (!res.ok) throw new Error(json.error ?? "Failed to delete");
-        refreshClients();
       },
     });
   }
@@ -312,8 +320,14 @@ export function ClientsClient({
                 Cancel
               </Button>
             ) : null}
-            <Button type="submit" loading={saving}>
-              {editing ? "Save changes" : "Add client"}
+            <Button type="submit" loading={saving} disabled={saving}>
+              {saving
+                ? editing
+                  ? "Saving…"
+                  : "Adding…"
+                : editing
+                  ? "Save changes"
+                  : "Add client"}
             </Button>
           </FormActions>
         </form>

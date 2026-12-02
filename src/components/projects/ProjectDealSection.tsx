@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ArrowUpRight, CheckCircle2, Clock, FileText, MessageSquare, Receipt, User } from "lucide-react";
@@ -17,6 +16,7 @@ import {
   PAYMENT_STATUS_LABELS,
   type PaymentStatus,
 } from "@/lib/calendar/serviceTags";
+import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
 import type { CalendarEvent, IncomeEntry, Project } from "@/lib/types";
 import type { SavedQuotation } from "@/lib/quotations/db";
 
@@ -26,14 +26,15 @@ export function ProjectDealSection({
   quotation,
   income,
   onIncomeUpdated,
+  onPaymentStatusChange,
 }: {
   project: Project;
   event?: CalendarEvent | null;
   quotation: SavedQuotation | null;
   income: IncomeEntry | null;
-  onIncomeUpdated?: () => void;
+  onIncomeUpdated?: (nextPaidIdr: number) => void;
+  onPaymentStatusChange?: (status: PaymentStatus) => void;
 }) {
-  const router = useRouter();
   const { moneyVisible, isLocked } = usePrivacyLockContext();
   const showAmounts = moneyVisible && !isLocked;
 
@@ -138,8 +139,9 @@ export function ProjectDealSection({
       toast.success("Balance marked as paid in full");
       setCurrentPaid(finalTotalIdr);
       setMarkingPaid(false);
-      router.refresh();
-      if (onIncomeUpdated) onIncomeUpdated();
+      markProjectsStatusDirty();
+      onPaymentStatusChange?.("paid_in_full");
+      onIncomeUpdated?.(finalTotalIdr);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Network error");
       setMarkingPaid(false);
@@ -199,8 +201,9 @@ export function ProjectDealSection({
       toast.success("Deposit marked as paid");
       setCurrentPaid(expectedDpIdr);
       setMarkingPaid(false);
-      router.refresh();
-      if (onIncomeUpdated) onIncomeUpdated();
+      markProjectsStatusDirty();
+      onPaymentStatusChange?.("deposit_paid");
+      onIncomeUpdated?.(expectedDpIdr);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Network error");
       setMarkingPaid(false);
@@ -208,8 +211,10 @@ export function ProjectDealSection({
   }
 
   async function handleDirectPaymentStatusChange(newStatus: PaymentStatus) {
+    const previousStatus = (project.payment_status as PaymentStatus | undefined) ?? "unpaid";
+    onPaymentStatusChange?.(newStatus);
     try {
-      await Promise.all([
+      const [projectRes, eventRes] = await Promise.all([
         fetch(`/api/projects/${project.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -221,11 +226,15 @@ export function ProjectDealSection({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ payment_status: newStatus }),
             })
-          : Promise.resolve(),
+          : Promise.resolve(null),
       ]);
+      if (!projectRes.ok || (eventRes && !eventRes.ok)) {
+        throw new Error("Failed to update payment status");
+      }
+      markProjectsStatusDirty();
       toast.success(`Payment marked as ${PAYMENT_STATUS_LABELS[newStatus]}`);
-      router.refresh();
     } catch (err) {
+      onPaymentStatusChange?.(previousStatus);
       toast.error(err instanceof Error ? err.message : "Network error");
     }
   }
@@ -369,8 +378,8 @@ export function ProjectDealSection({
                       onClick={() => void handleMarkDepositPaid()}
                       className="w-full !text-[11px] !min-h-[44px] sm:!min-h-9 !py-1.5 uppercase tracking-label font-medium text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
                     >
-                      <Clock className="h-3.5 w-3.5 mr-1" aria-hidden />
-                      Mark Deposit Paid
+                      {!markingPaid && <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                      {markingPaid ? "Recording…" : "Mark Deposit Paid"}
                     </Button>
                     <Button
                       type="button"
@@ -381,8 +390,8 @@ export function ProjectDealSection({
                       onClick={() => void handleMarkBalancePaid()}
                       className="w-full !text-[11px] !min-h-[44px] sm:!min-h-9 !py-1.5 uppercase tracking-label font-medium text-status-delivered border-status-delivered/30 hover:bg-status-delivered/10"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" aria-hidden />
-                      Mark Full Paid
+                      {!markingPaid && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                      {markingPaid ? "Recording…" : "Mark Full Paid"}
                     </Button>
                   </div>
                 ) : (
@@ -395,8 +404,8 @@ export function ProjectDealSection({
                     onClick={() => void handleMarkBalancePaid()}
                     className="w-full !text-[11px] !min-h-[44px] sm:!min-h-9 !py-1.5 uppercase tracking-label font-medium text-status-delivered border-status-delivered/30 hover:bg-status-delivered/10"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" aria-hidden />
-                    Mark Balance Paid (Pelunasan)
+                    {!markingPaid && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                    {markingPaid ? "Recording…" : "Mark Balance Paid (Pelunasan)"}
                   </Button>
                 )}
               </div>

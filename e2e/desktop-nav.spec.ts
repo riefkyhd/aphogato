@@ -31,6 +31,28 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
       .poll(async () => Math.round((await sidebar.boundingBox())?.width ?? 0))
       .toBe(64);
 
+    // Every collapsed rail icon (including SVG inside Home, Finance, Settings, Sign out) must center symmetrically in the 64px rail
+    const expandBox = await page
+      .getByRole("button", { name: "Expand sidebar" })
+      .boundingBox();
+    expect(expandBox).not.toBeNull();
+    const expectedCenterX = expandBox!.x + expandBox!.width / 2;
+
+    const collapsedItems = sidebar.locator(
+      ':is(a, button):not([aria-label="Expand sidebar"])'
+    );
+    const itemCount = await collapsedItems.count();
+    expect(itemCount).toBeGreaterThanOrEqual(8);
+    for (let i = 0; i < itemCount; i += 1) {
+      const item = collapsedItems.nth(i);
+      const itemBox = await item.boundingBox();
+      const svgBox = await item.locator("svg").first().boundingBox();
+      expect(itemBox?.width ?? 0).toBeGreaterThanOrEqual(40);
+      expect(svgBox).not.toBeNull();
+      const iconCenterX = svgBox!.x + svgBox!.width / 2;
+      expect(Math.abs(iconCenterX - expectedCenterX)).toBeLessThanOrEqual(1.5);
+    }
+
     // Reload and verify localStorage persistence
     await page.reload();
     await expect(
@@ -94,12 +116,16 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
     await page.keyboard.press(`${modifier}+k`);
     await expect(paletteDialog).toBeVisible();
 
-    // Type query and navigate via quick action
+    // Type query and navigate via quick action cleanly via persistent shell (top progress bar mounted, no full-screen overlay)
+    await expect(page.locator('[data-testid="top-route-progress"]')).toBeAttached();
     const paletteInput = page.locator("#command-palette-input");
     await paletteInput.fill("Open client book");
     await paletteDialog.getByRole("button", { name: /open client book/i }).click();
     await page.waitForURL(/\/dashboard\/clients$/);
     await expect(breadcrumbNav).toHaveText(/Home.*Clients/);
+    await expect(
+      page.locator('aside[aria-label="Dashboard navigation"]')
+    ).toBeVisible();
 
     guard.assertClean();
     guard.dispose();

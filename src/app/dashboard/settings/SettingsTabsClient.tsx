@@ -39,7 +39,7 @@ export function SettingsTabsClient({
               aria-selected={active}
               onClick={() => setActiveTab(tab.value)}
               className={cn(
-                "inline-flex items-center min-h-[44px] py-2.5 text-[11px] uppercase tracking-label whitespace-nowrap border-b-2 -mb-px transition-colors shrink-0",
+                "inline-flex items-center min-h-[44px] py-2.5 text-[11px] uppercase tracking-label whitespace-nowrap border-b-2 -mb-px transition-all active:scale-[0.98] shrink-0",
                 active
                   ? "border-text-primary text-text-primary font-medium"
                   : "border-transparent text-text-muted hover:text-text-primary"

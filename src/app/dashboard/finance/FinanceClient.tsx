@@ -145,12 +145,15 @@ export function FinanceClient({
   );
 
   const applyExpenseEntry = useCallback(
-    (entry: ExpenseEntry) => {
+    (entry: ExpenseEntry, replaceId?: string) => {
       const { income: currentIncome, expenses: currentExpenses } =
         financeRef.current;
+      const base = replaceId
+        ? removeExpenseById(currentExpenses, replaceId)
+        : currentExpenses;
       applyFinanceEntries(
         currentIncome,
-        upsertExpenseInYear(currentExpenses, entry, year)
+        upsertExpenseInYear(base, entry, year)
       );
     },
     [applyFinanceEntries, year]
@@ -501,37 +504,43 @@ export function FinanceClient({
             />
           </div>
           <PageToolbarActions>
-            <Tooltip label="Preview & export PDF finance report">
+            <Tooltip
+              label="Preview & export PDF finance report"
+              className={toolbarButtonClass}
+            >
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 aria-label="Export PDF report"
                 onClick={handleOpenReportModal}
               >
-                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 PDF Report
               </Button>
             </Tooltip>
-            <Tooltip label="Export finance data as CSV">
+            <Tooltip
+              label="Export finance data as CSV"
+              className={toolbarButtonClass}
+            >
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 aria-label="Export finance data as CSV"
                 onClick={handleExportCsv}
               >
                 Export CSV
               </Button>
             </Tooltip>
-            <Tooltip label="Add income entry">
+            <Tooltip label="Add income entry" className={toolbarButtonClass}>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 aria-label="Add income entry"
                 onClick={() => {
                   setEditingIncome(null);
@@ -541,11 +550,11 @@ export function FinanceClient({
                 + Income
               </Button>
             </Tooltip>
-            <Tooltip label="Add expense entry">
+            <Tooltip label="Add expense entry" className={toolbarButtonClass}>
               <Button
                 type="button"
                 size="sm"
-                className={toolbarButtonClass}
+                className="w-full"
                 aria-label="Add expense entry"
                 onClick={() => {
                   setEditingExpense(null);
@@ -738,7 +747,9 @@ export function FinanceClient({
                 entryDate={generalExpenseDefaultDate}
                 saving={saving}
                 onSavingChange={setSaving}
-                onSaved={(entry) => applyExpenseEntry(entry)}
+                onOptimisticCreate={(tempEntry) => applyExpenseEntry(tempEntry)}
+                onRollback={(tempId) => removeExpenseEntry(tempId)}
+                onSaved={(entry, tempId) => applyExpenseEntry(entry, tempId)}
                 onOpenFullForm={() => {
                   setEditingExpense(null);
                   setExpenseModal(true);
@@ -758,6 +769,7 @@ export function FinanceClient({
                 amount: row.amount,
                 primary: formatExpensePrimary(row),
                 secondary: formatExpenseSecondary(row, eventById, projectById),
+                pending: row.id.startsWith("temp-"),
                 onEdit: () => {
                   setEditingExpense(row);
                   setExpenseModal(true);
@@ -1017,6 +1029,7 @@ function EntryList({
     rateDate?: string | null;
     primary: string;
     secondary: string | null;
+    pending?: boolean;
     onEdit: () => void;
     onDelete: () => void;
   }>;
@@ -1048,6 +1061,7 @@ function EntryListBody({
     rateDate?: string | null;
     primary: string;
     secondary: string | null;
+    pending?: boolean;
     onEdit: () => void;
     onDelete: () => void;
   }>;
@@ -1085,14 +1099,16 @@ function EntryListBody({
             <div className="flex gap-2 mt-1 justify-end">
               <button
                 type="button"
-                className="text-[10px] uppercase tracking-label text-text-muted hover:text-text-primary px-2 py-1 min-h-[36px] inline-flex items-center transition-colors"
+                disabled={Boolean(e.pending)}
+                className="text-[10px] uppercase tracking-label text-text-muted hover:text-text-primary px-2 py-1 min-h-[36px] inline-flex items-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 onClick={e.onEdit}
               >
-                Edit
+                {e.pending ? "Saving…" : "Edit"}
               </button>
               <button
                 type="button"
-                className="text-[10px] uppercase tracking-label text-status-editing hover:opacity-80 px-2 py-1 min-h-[36px] inline-flex items-center transition-opacity"
+                disabled={Boolean(e.pending)}
+                className="text-[10px] uppercase tracking-label text-status-editing hover:opacity-80 px-2 py-1 min-h-[36px] inline-flex items-center transition-opacity disabled:opacity-30 disabled:cursor-not-allowed"
                 onClick={e.onDelete}
               >
                 Delete

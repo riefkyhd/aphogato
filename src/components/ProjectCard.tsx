@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ProjectCoverImage } from "@/components/projects/ProjectCoverImage";
 import { StatusDot, type ProjectStatus } from "@/components/StatusDot";
@@ -16,8 +17,19 @@ export type ProjectCardData = Project & {
 };
 
 export function ProjectCard({ project }: { project: ProjectCardData }) {
+  const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
   const href = `/dashboard/${project.id}`;
+
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isNavigating) return;
+    const timer = setTimeout(() => setIsNavigating(false), 8_000);
+    return () => clearTimeout(timer);
+  }, [isNavigating]);
 
   return (
     <Link

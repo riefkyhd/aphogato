@@ -46,7 +46,7 @@ export function MobileBottomNav({
               shootsToday > 0;
 
             const cellClass = cn(
-              "relative flex flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1 transition-colors select-none",
+              "relative flex flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1 transition-all active:scale-[0.95] select-none",
               active
                 ? "text-text-primary"
                 : "text-text-muted hover:text-text-secondary"

@@ -37,6 +37,8 @@ export function ExpenseQuickAdd({
   projectId = "",
   saving,
   onSavingChange,
+  onOptimisticCreate,
+  onRollback,
   onSaved,
   onOpenFullForm,
 }: {
@@ -45,7 +47,9 @@ export function ExpenseQuickAdd({
   projectId?: string;
   saving: boolean;
   onSavingChange: (v: boolean) => void;
-  onSaved: (entry: ExpenseEntry) => void;
+  onOptimisticCreate?: (tempEntry: ExpenseEntry) => void;
+  onRollback?: (tempId: string) => void;
+  onSaved: (entry: ExpenseEntry, tempId?: string) => void;
   onOpenFullForm?: () => void;
 }) {
   const [category, setCategory] = useState<ExpenseCategory>("fuel");
@@ -58,6 +62,27 @@ export function ExpenseQuickAdd({
     if (parsed === null || parsed <= 0) {
       toast.error("Enter a valid amount");
       return;
+    }
+
+    const tempId = onOptimisticCreate
+      ? `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      : undefined;
+
+    if (tempId && onOptimisticCreate) {
+      onOptimisticCreate({
+        id: tempId,
+        event_id: eventId || null,
+        project_id: projectId || null,
+        entry_date: entryDate,
+        amount: parsed,
+        currency: "IDR",
+        category,
+        description: null,
+        notes: null,
+        created_at: new Date().toISOString(),
+      });
+      setAmount("");
+      amountRef.current?.focus();
     }
 
     onSavingChange(true);
@@ -73,14 +98,20 @@ export function ExpenseQuickAdd({
     onSavingChange(false);
 
     if (!result.ok) {
+      if (tempId) {
+        onRollback?.(tempId);
+        setAmount(String(parsed));
+      }
       toast.error(result.error);
       return;
     }
 
     toast.success("Expense added");
-    setAmount("");
-    amountRef.current?.focus();
-    onSaved(result.entry);
+    if (!tempId) {
+      setAmount("");
+      amountRef.current?.focus();
+    }
+    onSaved(result.entry, tempId);
   }
 
   return (
@@ -150,7 +181,7 @@ export function ExpenseQuickAdd({
           disabled={saving}
           className="shrink-0 min-h-[44px] sm:min-h-9 px-4"
         >
-          Add Expense
+          {saving ? "Adding…" : "Add Expense"}
         </Button>
       </div>
 

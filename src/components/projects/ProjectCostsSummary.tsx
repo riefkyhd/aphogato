@@ -24,7 +24,7 @@ export function ProjectCostsSummary({
   event: CalendarEvent | null;
   quotation: SavedQuotation | null;
   initialExpenses: ExpenseEntry[];
-  onExpensesChanged?: () => void;
+  onExpensesChanged?: (next: ExpenseEntry[]) => void;
 }) {
   const { moneyVisible, isLocked } = usePrivacyLockContext();
   const showAmounts = moneyVisible && !isLocked;
@@ -49,8 +49,35 @@ export function ProjectCostsSummary({
   const shootDate = event?.shoot_date || todayStr;
 
   function handleExpenseAdded(newEntry: ExpenseEntry) {
-    setExpenses((prev) => [newEntry, ...prev.filter((e) => e.id !== newEntry.id)]);
-    if (onExpensesChanged) onExpensesChanged();
+    setExpenses((prev) => {
+      const next = [newEntry, ...prev.filter((e) => e.id !== newEntry.id)];
+      onExpensesChanged?.(next);
+      return next;
+    });
+  }
+
+  function handleOptimisticExpenseAdd(tempEntry: ExpenseEntry) {
+    setExpenses((prev) => {
+      const next = [tempEntry, ...prev];
+      onExpensesChanged?.(next);
+      return next;
+    });
+  }
+
+  function handleOptimisticExpenseSwap(tempId: string, savedEntry: ExpenseEntry) {
+    setExpenses((prev) => {
+      const next = prev.map((e) => (e.id === tempId ? savedEntry : e));
+      onExpensesChanged?.(next);
+      return next;
+    });
+  }
+
+  function handleOptimisticExpenseRollback(tempId: string) {
+    setExpenses((prev) => {
+      const next = prev.filter((e) => e.id !== tempId);
+      onExpensesChanged?.(next);
+      return next;
+    });
   }
 
   return (
@@ -130,7 +157,12 @@ export function ProjectCostsSummary({
             eventId={event?.id ?? ""}
             saving={savingQuick}
             onSavingChange={setSavingQuick}
-            onSaved={handleExpenseAdded}
+            onOptimisticCreate={handleOptimisticExpenseAdd}
+            onRollback={handleOptimisticExpenseRollback}
+            onSaved={(savedEntry, tempId) => {
+              if (tempId) handleOptimisticExpenseSwap(tempId, savedEntry);
+              else handleExpenseAdded(savedEntry);
+            }}
           />
         </div>
       </div>
@@ -156,8 +188,10 @@ export function ProjectCostsSummary({
           defaultProjectId={project.id}
           defaultEventId={event?.id ?? ""}
           defaultDate={shootDate}
-          onChanged={() => {
-            if (onExpensesChanged) onExpensesChanged();
+          onChanged={(savedEntry) => {
+            if (savedEntry) {
+              handleExpenseAdded(savedEntry);
+            }
           }}
           compact
         />

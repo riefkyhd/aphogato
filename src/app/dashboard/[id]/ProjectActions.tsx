@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -137,7 +136,6 @@ export function ProjectActions({
   const selectedFilenames = photos
     .filter((ph) => ph.is_selected && (ph.stage ?? "proof") === "proof")
     .map((ph) => ph.filename);
-  const router = useRouter();
   const [statusBusy, setStatusBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -253,7 +251,6 @@ export function ProjectActions({
       }
       if (Array.isArray(json.photos)) {
         onPhotosSynced(syncedPhotos);
-        router.refresh();
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to sync gallery");
@@ -280,7 +277,6 @@ export function ProjectActions({
       toast.success(`Status → ${next}`);
       onStatusChange(next);
       markProjectsStatusDirty();
-      router.refresh();
     } finally {
       setStatusBusy(false);
     }

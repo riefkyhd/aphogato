@@ -18,7 +18,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/RouteHeaderContext";
+import {
+  OPEN_COMMAND_PALETTE_EVENT,
+  startRouteProgress,
+} from "@/components/layout/RouteHeaderContext";
 import { FEATURES } from "@/lib/features";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { cn } from "@/lib/utils";
@@ -229,6 +232,7 @@ export function CommandPalette() {
       e.preventDefault();
       const item = items[highlightIndex];
       if (item) {
+        startRouteProgress();
         item.run();
         closePalette();
       }
@@ -296,6 +300,7 @@ export function CommandPalette() {
                       )}
                       onMouseEnter={() => setHighlightIndex(idx)}
                       onClick={() => {
+                        startRouteProgress();
                         item.run();
                         closePalette();
                       }}

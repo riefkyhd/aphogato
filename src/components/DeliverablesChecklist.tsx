@@ -158,7 +158,7 @@ export function DeliverablesChecklist({
                   type="button"
                   onClick={() => void toggleDone(item)}
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center border transition-colors",
+                    "flex h-7 w-7 shrink-0 items-center justify-center border transition-all active:scale-[0.92]",
                     item.done
                       ? "border-status-delivered bg-status-delivered/10 text-status-delivered"
                       : "border-border text-text-muted hover:border-text-secondary hover:text-text-primary"

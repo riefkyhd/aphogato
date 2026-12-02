@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
   Calendar,
@@ -51,7 +50,7 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className="flex flex-col items-center justify-center gap-2 border border-border bg-bg-secondary px-2 py-3 sm:px-3 sm:py-4 text-center transition-colors hover:bg-bg-elevated/60"
+      className="flex flex-col items-center justify-center gap-2 border border-border bg-bg-secondary px-2 py-3 sm:px-3 sm:py-4 text-center transition-all hover:bg-bg-elevated/60 active:scale-[0.98]"
     >
       <Icon className="h-4 w-4 text-text-secondary" aria-hidden />
       <span className="text-[10px] uppercase tracking-label text-text-primary leading-snug">
@@ -99,10 +98,17 @@ function OnboardingItem({
 }
 
 export function HomeClient({ data }: { data: HomeData }) {
-  const router = useRouter();
   const [quickSaving, setQuickSaving] = useState(false);
+  const [monthExpenses, setMonthExpenses] = useState(data.monthExpenses);
+  const [monthNet, setMonthNet] = useState(data.monthNet);
+  const pendingAmountsRef = useRef(new Map<string, number>());
   const { pinEnabled, isLocked, settingsLoaded } = usePrivacyLockContext();
   const financeMasked = settingsLoaded && pinEnabled && isLocked;
+
+  useEffect(() => {
+    setMonthExpenses(data.monthExpenses);
+    setMonthNet(data.monthNet);
+  }, [data.monthExpenses, data.monthNet]);
 
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     month: "long",
@@ -322,8 +328,21 @@ export function HomeClient({ data }: { data: HomeData }) {
               projectId={data.todayEvents[0]?.project_id ?? ""}
               saving={quickSaving}
               onSavingChange={setQuickSaving}
-              onSaved={() => {
-                router.refresh();
+              onOptimisticCreate={(tempEntry) => {
+                pendingAmountsRef.current.set(tempEntry.id, tempEntry.amount);
+                setMonthExpenses((prev) => prev + tempEntry.amount);
+                setMonthNet((prev) => prev - tempEntry.amount);
+              }}
+              onRollback={(tempId) => {
+                const delta = pendingAmountsRef.current.get(tempId) ?? 0;
+                pendingAmountsRef.current.delete(tempId);
+                if (delta > 0) {
+                  setMonthExpenses((prev) => prev - delta);
+                  setMonthNet((prev) => prev + delta);
+                }
+              }}
+              onSaved={(_entry, tempId) => {
+                if (tempId) pendingAmountsRef.current.delete(tempId);
               }}
             />
           </div>
@@ -361,7 +380,7 @@ export function HomeClient({ data }: { data: HomeData }) {
                 Expenses
               </p>
               <p className="text-[15px] text-text-primary">
-                <MoneyValue amount={data.monthExpenses} masked={financeMasked} />
+                <MoneyValue amount={monthExpenses} masked={financeMasked} />
               </p>
             </div>
             <div className="border border-border bg-bg-primary/40 px-3 py-3">
@@ -371,12 +390,12 @@ export function HomeClient({ data }: { data: HomeData }) {
               <p
                 className={cn(
                   "text-[15px]",
-                  data.monthNet >= 0
+                  monthNet >= 0
                     ? "text-status-delivered"
                     : "text-status-cancelled"
                 )}
               >
-                <MoneyValue amount={data.monthNet} masked={financeMasked} />
+                <MoneyValue amount={monthNet} masked={financeMasked} />
               </p>
             </div>
           </div>
