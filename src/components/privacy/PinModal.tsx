@@ -6,6 +6,7 @@ import { FormActions } from "@/components/ui/FormActions";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { ModalShell } from "@/components/ui/ModalShell";
+import { WORKSPACE_LOCK_OVERLAY_CLASS } from "@/components/privacy/PrivacyLockedOverlay";
 import { PIN_MAX_LEN } from "@/lib/privacy/constants";
 
 export function PinModal({
@@ -41,7 +42,8 @@ export function PinModal({
       open={open}
       onClose={() => !loading && onClose()}
       titleId="pin-modal-title"
-      zClassName="z-[120]"
+      zClassName="z-[36]"
+      overlayClassName={WORKSPACE_LOCK_OVERLAY_CLASS}
       maxWidthClassName="max-w-sm"
     >
       <h2

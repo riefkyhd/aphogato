@@ -1,6 +1,6 @@
 "use client";
 
-import { FileDown, FileText, Lock } from "lucide-react";
+import { FileDown, FileText } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,6 @@ import { InvoicePreview } from "@/components/invoices/InvoicePreview";
 import { QuotationPageFrame } from "@/components/quotations/QuotationPageFrame";
 import { DashboardMain } from "@/components/layout/DashboardShell";
 import { Button } from "@/components/ui/Button";
-import { FormActions } from "@/components/ui/FormActions";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import {
@@ -18,6 +17,7 @@ import {
   toolbarButtonClass,
 } from "@/components/ui/PageToolbarActions";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { PrivacyLockedOverlay } from "@/components/privacy/PrivacyLockedOverlay";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { format, parseISO } from "date-fns";
@@ -529,54 +529,13 @@ export function InvoiceClient({
         ) : null}
       </div>
 
-      {isLocked ? (
-        <div
-          className="fixed inset-x-0 top-14 bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-[var(--dashboard-sidebar-width-desktop,240px)] z-[35] flex items-center justify-center p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="invoice-lock-title"
-        >
-          <div
-            className="absolute inset-0 bg-bg-primary/80 backdrop-blur-sm"
-            aria-hidden
-          />
-          <div className="relative max-w-sm w-full border border-border bg-bg-elevated p-6 text-center shadow-lg">
-            <Lock className="h-8 w-8 mx-auto text-text-muted mb-4" aria-hidden />
-            <h2
-              id="invoice-lock-title"
-              className="text-lg font-light tracking-[0.05em] uppercase"
-            >
-              Invoice locked
-            </h2>
-            <p className="mt-2 text-[13px] text-text-secondary">
-              Enter your privacy PIN to view and export invoices.
-            </p>
-            <FormActions className="mt-5 flex-col sm:flex-row sm:[&_button]:flex-1">
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                onClick={() => router.push("/dashboard")}
-              >
-                Back to Home
-              </Button>
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() =>
-                  requestUnlock({
-                    title: "Unlock invoices",
-                    description:
-                      "Enter your privacy PIN to view and export invoices.",
-                  })
-                }
-              >
-                Enter PIN
-              </Button>
-            </FormActions>
-          </div>
-        </div>
-      ) : null}
+      <PrivacyLockedOverlay
+        titleId="invoice-lock-title"
+        title="Invoice locked"
+        description="Enter your privacy PIN to view and export invoices."
+        unlockTitle="Unlock invoices"
+        unlockDescription="Enter your privacy PIN to view and export invoices."
+      />
     </DashboardMain>
   );
 }

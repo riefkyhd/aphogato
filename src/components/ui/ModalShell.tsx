@@ -18,6 +18,7 @@ export function ModalShell({
   titleId,
   children,
   zClassName = "z-[110]",
+  overlayClassName,
   panelClassName,
   maxWidthClassName = "max-w-md",
 }: {
@@ -26,6 +27,7 @@ export function ModalShell({
   titleId: string;
   children: React.ReactNode;
   zClassName?: string;
+  overlayClassName?: string;
   panelClassName?: string;
   maxWidthClassName?: string;
 }) {
@@ -43,7 +45,7 @@ export function ModalShell({
 
   return createPortal(
     <div
-      className={cn(overlayClass, zClassName)}
+      className={cn(overlayClass, overlayClassName, zClassName)}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

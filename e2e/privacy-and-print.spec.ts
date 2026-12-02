@@ -42,13 +42,40 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
     const sidebar = page.locator('aside[aria-label="Dashboard navigation"]');
     const sidebarBox = await sidebar.boundingBox();
     const overlayBox = await lockOverlay.boundingBox();
+    const lockCardBox = await lockOverlay.locator("> div").nth(1).boundingBox();
     expect(sidebarBox).not.toBeNull();
     expect(overlayBox).not.toBeNull();
+    expect(lockCardBox).not.toBeNull();
     if (sidebarBox && overlayBox) {
       expect(overlayBox.x).toBeGreaterThanOrEqual(
         Math.round(sidebarBox.x + sidebarBox.width) - 1
       );
     }
+
+    // Desktop Enter PIN swaps the lock card for PinModal cleanly (zero double modals, exact same X center)
+    await lockOverlay.getByRole("button", { name: "Enter PIN" }).click();
+    await expect(lockOverlay).toHaveCount(0);
+    const desktopPinDialog = page
+      .locator('div[role="dialog"][aria-labelledby="pin-modal-title"]')
+      .filter({ hasText: /unlock finance/i });
+    await expect(desktopPinDialog).toBeVisible();
+    const desktopPinCardBox = await desktopPinDialog.locator("> div").first().boundingBox();
+    if (lockCardBox && desktopPinCardBox) {
+      const lockCenterX = lockCardBox.x + lockCardBox.width / 2;
+      const pinCenterX = desktopPinCardBox.x + desktopPinCardBox.width / 2;
+      expect(Math.abs(pinCenterX - lockCenterX)).toBeLessThanOrEqual(2);
+    }
+
+    // Quotations auto-opens PinModal with zero underlying duplicate quotation-lock card
+    await page.goto("/dashboard/quotations");
+    await expect(
+      page.locator('div[role="dialog"][aria-labelledby="quotation-lock-title"]')
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator('div[role="dialog"][aria-labelledby="pin-modal-title"]')
+        .filter({ hasText: /unlock quotations/i })
+    ).toBeVisible();
 
     // Mobile More -> Finance opens PinModal/lock cleanly above MobileBottomNav
     const mobileCtx = await browser.newContext({
@@ -90,8 +117,9 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
     }
 
     await mobileLockOverlay.getByRole("button", { name: "Enter PIN" }).tap();
+    await expect(mobileLockOverlay).toHaveCount(0);
     const pinModal = mobilePage
-      .locator('div[role="dialog"]')
+      .locator('div[role="dialog"][aria-labelledby="pin-modal-title"]')
       .filter({ hasText: /unlock finance/i });
     await expect(pinModal).toBeVisible();
 

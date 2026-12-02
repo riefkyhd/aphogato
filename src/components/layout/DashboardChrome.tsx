@@ -75,6 +75,18 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
     ? SIDEBAR_COLLAPSED_WIDTH
     : SIDEBAR_EXPANDED_WIDTH;
 
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--dashboard-sidebar-width-desktop",
+      `${sidebarWidthPx}px`
+    );
+    return () => {
+      document.documentElement.style.removeProperty(
+        "--dashboard-sidebar-width-desktop"
+      );
+    };
+  }, [sidebarWidthPx]);
+
   return (
     <RouteHeaderProvider>
       <Suspense fallback={null}>

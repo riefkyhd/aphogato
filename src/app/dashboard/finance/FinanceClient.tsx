@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Eye, EyeOff, FileDown, Loader2, Lock } from "lucide-react";
+import { Eye, EyeOff, FileDown, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { FinanceCharts } from "@/components/finance/FinanceCharts";
 import { FinanceInsightCards } from "@/components/finance/FinanceInsightCards";
 import { ShootProfitabilityTable } from "@/components/finance/ShootProfitabilityTable";
 import { MaskedMoney } from "@/components/privacy/MaskedMoney";
+import { PrivacyLockedOverlay } from "@/components/privacy/PrivacyLockedOverlay";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -878,54 +879,13 @@ export function FinanceClient({
       />
       </div>
 
-      {isLocked ? (
-        <div
-          className="fixed inset-x-0 top-14 bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-[var(--dashboard-sidebar-width-desktop,240px)] z-[35] flex items-center justify-center p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="finance-lock-title"
-        >
-          <div
-            className="absolute inset-0 bg-bg-primary/80 backdrop-blur-sm"
-            aria-hidden
-          />
-          <div className="relative max-w-sm w-full border border-border bg-bg-elevated p-6 text-center shadow-lg">
-            <Lock className="h-8 w-8 mx-auto text-text-muted mb-4" aria-hidden />
-            <h2
-              id="finance-lock-title"
-              className="text-lg font-light tracking-[0.05em] uppercase"
-            >
-              Finance locked
-            </h2>
-            <p className="mt-2 text-[13px] text-text-secondary">
-              Enter your privacy PIN to view amounts and manage finance.
-            </p>
-            <FormActions className="mt-5 flex-col sm:flex-row sm:[&_button]:flex-1">
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                onClick={() => router.push("/dashboard")}
-              >
-                Back to Home
-              </Button>
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() =>
-                  requestUnlock({
-                    title: "Unlock finance",
-                    description:
-                      "Enter your privacy PIN to view finance and perform sensitive actions.",
-                  })
-                }
-              >
-                Enter PIN
-              </Button>
-            </FormActions>
-          </div>
-        </div>
-      ) : null}
+      <PrivacyLockedOverlay
+        titleId="finance-lock-title"
+        title="Finance locked"
+        description="Enter your privacy PIN to view amounts and manage finance."
+        unlockTitle="Unlock finance"
+        unlockDescription="Enter your privacy PIN to view finance and perform sensitive actions."
+      />
     </DashboardMain>
   );
 }
