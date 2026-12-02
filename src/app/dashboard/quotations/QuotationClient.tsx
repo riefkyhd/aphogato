@@ -1204,8 +1204,20 @@ export function QuotationClient({
               A4 · 210 × 297 mm
             </p>
           </div>
-          <QuotationPageFrame>
+          {/* 1:1 High-Resolution Offscreen Export Target (794px base, untransformed, opacity: 1 offscreen) */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: "-9999px",
+              top: 0,
+              pointerEvents: "none",
+            }}
+          >
             <QuotationPreview ref={pdfExportRef} draft={draft} />
+          </div>
+          <QuotationPageFrame>
+            <QuotationPreview draft={draft} />
           </QuotationPageFrame>
         </div>
       </div>

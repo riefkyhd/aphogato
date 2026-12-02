@@ -500,8 +500,20 @@ export function InvoiceClient({
           <p className="text-[11px] uppercase tracking-label text-text-muted mb-3">
             Preview
           </p>
-          <QuotationPageFrame>
+          {/* 1:1 High-Resolution Offscreen Export Target (794px base, untransformed, opacity: 1 offscreen) */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: "-9999px",
+              top: 0,
+              pointerEvents: "none",
+            }}
+          >
             <InvoicePreview ref={pdfExportRef} draft={draft} />
+          </div>
+          <QuotationPageFrame>
+            <InvoicePreview draft={draft} />
           </QuotationPageFrame>
         </div>
       </div>
