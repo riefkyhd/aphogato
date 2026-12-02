@@ -25,16 +25,18 @@ function ProjectsGridInner({ projects }: { projects: ProjectCardData[] }) {
 
   useEffect(() => {
     if (!FEATURES.cloudinarySettings) return;
-    let cancelled = false;
+    const controller = new AbortController();
 
     void (async () => {
       try {
-        const res = await fetch("/api/settings/cloudinary");
+        const res = await fetch("/api/settings/cloudinary", {
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const json = (await res.json()) as {
           usage?: CloudinaryAccountUsagePublic[];
         };
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const disabled = (json.usage ?? []).some((entry) =>
           isCloudinaryAccountDisabled(entry)
         );
@@ -45,7 +47,7 @@ function ProjectsGridInner({ projects }: { projects: ProjectCardData[] }) {
     })();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

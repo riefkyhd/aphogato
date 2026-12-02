@@ -85,10 +85,13 @@ export function formatCurrency(
 ): string {
   const info = getCurrencyInfo(currencyCode);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
-  return new Intl.NumberFormat(info.locale, {
-    style: "currency",
-    currency: info.code,
+  const sign = safeAmount < 0 ? "-" : "";
+  const formattedNumber = new Intl.NumberFormat(info.locale, {
+    style: "decimal",
     maximumFractionDigits: info.decimals,
     minimumFractionDigits: info.decimals,
-  }).format(safeAmount);
+  }).format(Math.abs(safeAmount));
+  // Explicit symbol prefix guarantees identical SSR/client output across Node, Chromium, and WebKit ICU.
+  const spacer = info.code === "IDR" || info.code === "MYR" ? " " : "";
+  return `${sign}${info.symbol}${spacer}${formattedNumber}`;
 }

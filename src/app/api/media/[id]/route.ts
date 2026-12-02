@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import {
+  GDriveAuthError,
   getDriveFileMeta,
   getGDriveAccessToken,
 } from "@/lib/gdrive/client";
@@ -153,6 +154,9 @@ export async function GET(
       },
     });
   } catch (err) {
+    if (err instanceof GDriveAuthError) {
+      return new NextResponse(err.message, { status: 401 });
+    }
     const message = err instanceof Error ? err.message : "Media Proxy Error";
     return new NextResponse(message, { status: 500 });
   }

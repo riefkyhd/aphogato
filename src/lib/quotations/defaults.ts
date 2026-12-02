@@ -61,8 +61,8 @@ export function createBlankQuotation(quoteNumber = ""): QuotationDraft {
     eventDate: "",
     eventLocation: "",
     eventDuration: "",
-    deliverables: [createEmptyDeliverable()],
-    lineItems: [createEmptyLineItem()],
+    deliverables: [{ id: "initial-deliverable-1", description: "" }],
+    lineItems: [{ id: "initial-item-1", description: "", qty: 1, unitPrice: 0 }],
     notes: "",
     terms: DEFAULT_QUOTATION_TERMS,
   };

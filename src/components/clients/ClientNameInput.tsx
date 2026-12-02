@@ -24,20 +24,20 @@ export function ClientNameInput({
   const listId = `${id}-suggestions`;
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     void (async () => {
       try {
-        const res = await fetch("/api/clients");
+        const res = await fetch("/api/clients", { signal: controller.signal });
         const json = await res.json();
-        if (!cancelled && res.ok && Array.isArray(json)) {
+        if (!controller.signal.aborted && res.ok && Array.isArray(json)) {
           setClients(json as Client[]);
         }
       } catch {
-        // ignore — free text still works
+        // ignore — free text still works or fetch aborted on unmount
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

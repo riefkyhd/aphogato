@@ -30,6 +30,7 @@ export function MasonryPhoto({
   variant = "dashboard",
   galleryColumnCount = 2,
 }: MasonryPhotoProps) {
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const reportFailure = useReportMediaLoadFailure();
 
@@ -61,10 +62,15 @@ export function MasonryPhoto({
         srcSet={srcSet}
         sizes={sizes}
         alt={alt}
-        className={cn("block w-full h-auto bg-bg-elevated", className)}
+        className={cn(
+          "block w-full h-auto bg-bg-elevated",
+          !loaded && "min-h-[140px]",
+          className
+        )}
         loading="lazy"
         decoding="async"
         draggable={false}
+        onLoad={() => setLoaded(true)}
         onError={handleError}
       />
     );
@@ -78,10 +84,15 @@ export function MasonryPhoto({
     <img
       src={url}
       alt={alt}
-      className={cn("block w-full h-auto bg-bg-elevated", className)}
+      className={cn(
+        "block w-full h-auto bg-bg-elevated",
+        !loaded && "min-h-[140px]",
+        className
+      )}
       loading="lazy"
       decoding="async"
       draggable={false}
+      onLoad={() => setLoaded(true)}
       onError={handleError}
     />
   );

@@ -6,13 +6,28 @@ import { isGoogleOAuthConfigured } from "@/lib/calendar/googleOAuthConfig";
 let cachedToken: string | null = null;
 let tokenExpiresAt = 0;
 let tokenRefreshPromise: Promise<string> | null = null;
+let cachedAuthError: { message: string; expiresAt: number } | null = null;
+
+/** Thrown when Google Drive OAuth credentials are missing, disconnected, or expired. */
+export class GDriveAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GDriveAuthError";
+  }
+}
+
+export function clearGDriveTokenCache(): void {
+  cachedToken = null;
+  tokenExpiresAt = 0;
+  cachedAuthError = null;
+}
 
 const OAUTH_NOT_CONFIGURED_MESSAGE =
   "Google OAuth is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your environment.";
 
 function getGoogleClientCredentials() {
   if (!isGoogleOAuthConfigured()) {
-    throw new Error(OAUTH_NOT_CONFIGURED_MESSAGE);
+    throw new GDriveAuthError(OAUTH_NOT_CONFIGURED_MESSAGE);
   }
   return {
     clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
@@ -22,12 +37,17 @@ function getGoogleClientCredentials() {
 
 /**
  * Returns an active Google OAuth access token with automatic in-memory caching
- * (50 minutes) and shared in-flight promise deduplication to prevent 429 rate limits.
+ * (50 minutes), short negative auth caching (30s) to avoid storming OAuth when expired,
+ * and shared in-flight promise deduplication to prevent 429 rate limits.
  */
 export async function getGDriveAccessToken(): Promise<string> {
   const now = Date.now();
   if (cachedToken && now < tokenExpiresAt) {
     return cachedToken;
+  }
+
+  if (cachedAuthError && now < cachedAuthError.expiresAt) {
+    throw new GDriveAuthError(cachedAuthError.message);
   }
 
   if (tokenRefreshPromise) {
@@ -38,9 +58,10 @@ export async function getGDriveAccessToken(): Promise<string> {
     try {
       const refreshToken = await getGoogleRefreshToken();
       if (!refreshToken) {
-        throw new Error(
-          "Google account not connected. Connect in Settings to enable Google Drive."
-        );
+        const message =
+          "Google account not connected. Connect in Settings to enable Google Drive.";
+        cachedAuthError = { message, expiresAt: Date.now() + 30_000 };
+        throw new GDriveAuthError(message);
       }
 
       const { clientId, clientSecret } = getGoogleClientCredentials();
@@ -64,15 +85,17 @@ export async function getGDriveAccessToken(): Promise<string> {
 
       if (!res.ok || !json.access_token) {
         if (json.error === "invalid_grant") {
-          throw new Error(
-            "Google Drive access expired. Disconnect and reconnect in Settings."
-          );
+          const message =
+            "Google Drive access expired. Disconnect and reconnect in Settings.";
+          cachedAuthError = { message, expiresAt: Date.now() + 30_000 };
+          throw new GDriveAuthError(message);
         }
         throw new Error(
           json.error_description ?? json.error ?? "Failed to refresh Google token"
         );
       }
 
+      cachedAuthError = null;
       cachedToken = json.access_token;
       // Refresh 5 minutes before actual expiry (default 3600s -> cache for ~3000s)
       const expiresInMs = (json.expires_in ?? 3600) * 1000;

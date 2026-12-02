@@ -51,21 +51,21 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!FEATURES.todayShootsReminder) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
 
-    void fetch("/api/calendar/events/today")
+    void fetch("/api/calendar/events/today", { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { events?: CalendarEvent[] } | null) => {
-        if (!cancelled && Array.isArray(json?.events)) {
+        if (!controller.signal.aborted && Array.isArray(json?.events)) {
           setTodayEvents(json.events);
         }
       })
       .catch(() => {
-        // Banner is optional; ignore fetch errors.
+        // Banner is optional; ignore fetch/abort errors.
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 

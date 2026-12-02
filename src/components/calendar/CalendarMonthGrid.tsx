@@ -60,12 +60,21 @@ export function CalendarMonthGrid({
           const overflow = dayEvents.length - MAX_VISIBLE;
 
           return (
-            <button
+            <div
               key={day.toISOString()}
-              type="button"
+              role="button"
+              tabIndex={0}
+              aria-label={format(day, "MMMM d, yyyy")}
               onClick={() => onDayClick(day)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onDayClick(day);
+                }
+              }}
               className={cn(
-                "flex flex-col items-stretch text-left min-h-[56px] sm:min-h-[80px] lg:min-h-[100px] p-0.5 sm:p-1 border border-border bg-bg-secondary transition-colors hover:bg-bg-elevated",
+                "flex cursor-pointer flex-col items-stretch text-left min-h-[56px] sm:min-h-[80px] lg:min-h-[100px] p-0.5 sm:p-1 border border-border bg-bg-secondary transition-colors hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-text-primary",
                 !inMonth && "opacity-40",
                 isToday(day) &&
                   "bg-bg-elevated border-text-primary ring-1 ring-inset ring-text-primary/40"
@@ -122,7 +131,7 @@ export function CalendarMonthGrid({
                   </span>
                 )}
               </div>
-            </button>
+            </div>
           );
         })}
       </div>
