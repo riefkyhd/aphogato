@@ -39,9 +39,9 @@ import {
   createBlankQuotation,
   createEmptyDeliverable,
   createEmptyLineItem,
-  DEFAULT_QUOTATION_TERMS,
-  DEFAULT_QUOTATION_TERMS_FULL,
+  isKnownDefaultQuotationTerms,
   QUOTATION_STORAGE_KEY,
+  resolveDefaultQuotationTerms,
 } from "@/lib/quotations/defaults";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
 import { peekNextBaseQuoteNumber, peekNextRevisionQuoteNumber } from "@/lib/quotations/quoteNumber";
@@ -200,12 +200,15 @@ export function QuotationClient({
       setSavedId(null);
       setRevisionParentId(null);
       setDraftRevision(0);
-      setDraft((prev) => ({
-        ...prev,
-        projectId: queryProjectId || prev.projectId,
-        clientName: queryClient || prev.clientName,
-        projectTitle: queryTitle || prev.projectTitle,
-      }));
+      const blank = createBlankQuotation(
+        peekNextBaseQuoteNumber(savedQuotations)
+      );
+      setDraft({
+        ...blank,
+        projectId: queryProjectId || null,
+        clientName: queryClient || "",
+        projectTitle: queryTitle || "",
+      });
     }
   }, [
     hydrated,
@@ -774,10 +777,9 @@ export function QuotationClient({
                     onClick={() => {
                       updateDraft({
                         paymentTerms: "split",
-                        terms:
-                          draft.terms === DEFAULT_QUOTATION_TERMS_FULL
-                            ? DEFAULT_QUOTATION_TERMS
-                            : draft.terms,
+                        terms: isKnownDefaultQuotationTerms(draft.terms)
+                          ? resolveDefaultQuotationTerms("split")
+                          : draft.terms,
                       });
                     }}
                     className={cn(
@@ -794,10 +796,9 @@ export function QuotationClient({
                     onClick={() => {
                       updateDraft({
                         paymentTerms: "full",
-                        terms:
-                          draft.terms === DEFAULT_QUOTATION_TERMS
-                            ? DEFAULT_QUOTATION_TERMS_FULL
-                            : draft.terms,
+                        terms: isKnownDefaultQuotationTerms(draft.terms)
+                          ? resolveDefaultQuotationTerms("full")
+                          : draft.terms,
                       });
                     }}
                     className={cn(
@@ -1183,9 +1184,32 @@ export function QuotationClient({
           </section>
 
           <section className="border border-border bg-bg-secondary p-4 sm:p-5 space-y-4">
-            <h2 className="text-[11px] uppercase tracking-label text-text-muted">
-              Terms
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[11px] uppercase tracking-label text-text-muted">
+                  Terms
+                </h2>
+                <span className="text-[10px] text-text-muted">
+                  ({draft.paymentTerms === "full" ? "Full payment" : "50% DP"})
+                </span>
+              </div>
+              {draft.terms.trim() !==
+              resolveDefaultQuotationTerms(draft.paymentTerms || "split") ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraft({
+                      terms: resolveDefaultQuotationTerms(
+                        draft.paymentTerms || "split"
+                      ),
+                    })
+                  }
+                  className="text-[11px] text-text-secondary hover:text-text-primary underline underline-offset-2 transition-colors"
+                >
+                  Reset to default
+                </button>
+              ) : null}
+            </div>
             <textarea
               value={draft.terms}
               onChange={(e) => updateDraft({ terms: e.target.value })}
