@@ -148,4 +148,119 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
     guard.assertClean();
     guard.dispose();
   });
+
+  test("CommandPalette deep-links directly to searched quotation instead of stale localStorage session", async ({
+    page,
+  }, testInfo) => {
+    const guard = attachRuntimeGuards(page);
+
+    await page.goto("/dashboard");
+
+    const quotations = await page.evaluate(async () => {
+      const res = await fetch("/api/quotations");
+      if (!res.ok) return [];
+      return (await res.json()) as Array<{
+        id: string;
+        quote_number: string;
+        client_name: string | null;
+      }>;
+    });
+
+    if (quotations.length === 0) {
+      testInfo.annotations.push({
+        type: "note",
+        description: "No saved quotations found in account; skipping search deep-link check.",
+      });
+      guard.assertClean();
+      guard.dispose();
+      return;
+    }
+
+    const target = quotations[0];
+    const second = quotations.length > 1 ? quotations[1] : null;
+
+    // Seed stale draft/session in localStorage (mimics previously viewed quote before searching)
+    await page.evaluate((staleQuoteNo) => {
+      localStorage.setItem(
+        "aphogato-quotation-draft-v1",
+        JSON.stringify({
+          draft: {
+            quoteNumber: staleQuoteNo,
+            quoteDate: "2026-01-01",
+            validUntil: "2026-01-15",
+            clientName: "Stale Cached Client",
+            clientPhone: "",
+            clientSocial: "",
+            projectTitle: "Stale Shoot",
+            eventDate: "",
+            eventLocation: "",
+            eventDuration: "",
+            lineItems: [{ id: "li-1", description: "Old", qty: 1, unitPrice: 100 }],
+            deliverables: [{ id: "dl-1", description: "" }],
+            notes: "",
+            terms: "",
+            paymentTerms: "split",
+            services: ["photography"],
+            currency: "IDR",
+            exchangeRateToIdr: 1,
+            exchangeRateDate: null,
+          },
+          savedId: secondOrNull(staleQuoteNo),
+          revisionParentId: null,
+          draftRevision: 0,
+        })
+      );
+      function secondOrNull(_val: string) {
+        return null;
+      }
+    }, "STALE-QUOTE-000");
+
+    // Search via CommandPalette and navigate to target quotation
+    await page
+      .getByRole("button", { name: "Open search and command palette" })
+      .click();
+    const paletteDialog = page.locator('[aria-labelledby="command-palette-title"]');
+    await expect(paletteDialog).toBeVisible();
+    await page.locator("#command-palette-input").fill(target.quote_number);
+
+    const quoteHit = paletteDialog
+      .locator("button")
+      .filter({ hasText: target.quote_number })
+      .first();
+    await expect(quoteHit).toBeVisible({ timeout: 10_000 });
+    await quoteHit.click();
+
+    await page.waitForURL(
+      new RegExp(`/dashboard/quotations\\?id=${target.id}`)
+    );
+    await expect(page.locator("#quote-number")).toHaveText(target.quote_number);
+
+    // If a second saved quotation exists, search & jump from already-mounted Quotations page
+    if (second && second.quote_number !== target.quote_number) {
+      await page
+        .getByRole("button", { name: "Open search and command palette" })
+        .click();
+      await expect(paletteDialog).toBeVisible();
+      await page.locator("#command-palette-input").fill(second.quote_number);
+
+      const secondHit = paletteDialog
+        .locator("button")
+        .filter({ hasText: second.quote_number })
+        .first();
+      await expect(secondHit).toBeVisible({ timeout: 10_000 });
+      await secondHit.click();
+
+      await page.waitForURL(
+        new RegExp(`/dashboard/quotations\\?id=${second.id}`)
+      );
+      await expect(page.locator("#quote-number")).toHaveText(second.quote_number);
+    }
+
+    await page.evaluate(() => {
+      localStorage.removeItem("aphogato-quotation-draft-v1");
+    });
+
+    guard.assertClean();
+    guard.dispose();
+  });
 });

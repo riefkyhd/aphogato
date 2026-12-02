@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api/requireAuth";
+import { buildSearchResults } from "@/lib/search/results";
 
 export const dynamic = "force-dynamic";
 
@@ -55,74 +56,31 @@ export async function GET(request: Request) {
           .limit(5),
       ]);
 
-    const results: SearchResult[] = [];
-
-    if (projectsRes.data) {
-      for (const row of projectsRes.data as Array<{
+    const results = buildSearchResults({
+      projects: projectsRes.data as Array<{
         id: string;
         name: string;
         client_name: string | null;
         status: string;
-      }>) {
-        results.push({
-          id: `project:${row.id}`,
-          type: "project",
-          title: row.name,
-          subtitle: [row.client_name, row.status].filter(Boolean).join(" · "),
-          href: `/dashboard/${row.id}`,
-        });
-      }
-    }
-
-    if (clientsRes.data) {
-      for (const row of clientsRes.data as Array<{
+      }> | null,
+      clients: clientsRes.data as Array<{
         id: string;
         name: string;
         phone: string | null;
-      }>) {
-        results.push({
-          id: `client:${row.id}`,
-          type: "client",
-          title: row.name,
-          subtitle: row.phone,
-          href: `/dashboard/clients`,
-        });
-      }
-    }
-
-    if (quotationsRes.data) {
-      for (const row of quotationsRes.data as Array<{
+      }> | null,
+      quotations: quotationsRes.data as Array<{
         id: string;
         quote_number: string;
         client_name: string | null;
         project_title: string | null;
-      }>) {
-        results.push({
-          id: `quotation:${row.id}`,
-          type: "quotation",
-          title: row.quote_number,
-          subtitle: row.client_name ?? row.project_title,
-          href: `/dashboard/quotations`,
-        });
-      }
-    }
-
-    if (eventsRes.data) {
-      for (const row of eventsRes.data as Array<{
+      }> | null,
+      events: eventsRes.data as Array<{
         id: string;
         title: string;
         shoot_date: string;
         client_name: string | null;
-      }>) {
-        results.push({
-          id: `event:${row.id}`,
-          type: "event",
-          title: row.title,
-          subtitle: [row.shoot_date, row.client_name].filter(Boolean).join(" · "),
-          href: `/dashboard/calendar`,
-        });
-      }
-    }
+      }> | null,
+    });
 
     return NextResponse.json(results);
   } catch (error) {

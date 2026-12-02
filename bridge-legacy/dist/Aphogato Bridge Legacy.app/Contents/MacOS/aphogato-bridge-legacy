@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
+export PYTHONPATH="$DIR:${PYTHONPATH:-}"
+export PYTHONUNBUFFERED=1
+export PATH="/Library/Frameworks/Python.framework/Versions/3.7/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/local/bin:/opt/local/bin:/usr/bin:/bin:$PATH"
+
+LOG_DIR="$HOME/Library/Application Support/Aphogato Bridge Legacy"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/launcher.log"
+
+alert() {
+  /usr/bin/osascript -e "display dialog \"$1\" with title \"Aphogato Bridge Legacy\" buttons {\"OK\"} default button 1" 2>/dev/null || true
+}
+
+pick_python() {
+  local candidate resolved
+  if [[ -f "$DIR/python3-path.txt" ]]; then
+    candidate="$(tr -d '\r\n' <"$DIR/python3-path.txt")"
+    if [[ -n "$candidate" && -x "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  fi
+  for candidate in \
+    /Library/Frameworks/Python.framework/Versions/3.7/bin/python3 \
+    /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+    /usr/local/bin/python3 \
+    /opt/local/bin/python3 \
+    python3; do
+    if [[ -x "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+    resolved="$(command -v "$candidate" 2>/dev/null || true)"
+    if [[ -n "$resolved" && -x "$resolved" ]]; then
+      echo "$resolved"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PY="$(pick_python)" || true
+if [[ -z "${PY:-}" ]]; then
+  MSG="Python 3.7+ not found. Install from python.org/downloads/macos/ then rebuild the .app on this Mac."
+  echo "$(date '+%F %T') ERROR: $MSG" >>"$LOG_FILE"
+  alert "$MSG"
+  exit 1
+fi
+
+echo "$(date '+%F %T') launch: $PY $*" >>"$LOG_FILE"
+"$PY" -c "import sys; print(sys.version)" >>"$LOG_FILE" 2>&1 || true
+
+"$PY" -m bridge_legacy "$@" >>"$LOG_FILE" 2>&1
+EXIT=$?
+if [[ $EXIT -ne 0 ]]; then
+  echo "$(date '+%F %T') exit code: $EXIT" >>"$LOG_FILE"
+  alert "Bridge exited with an error. See launcher.log in Application Support/Aphogato Bridge Legacy."
+fi
+exit $EXIT

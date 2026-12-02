@@ -2,6 +2,7 @@
 
 import { format, parseISO } from "date-fns";
 import { Pencil, Trash2, UserPlus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
@@ -19,6 +20,7 @@ import { normalizeClientSocialAccounts } from "@/lib/clients/socialAccounts";
 import { useConfirmAction } from "@/lib/hooks/useConfirmAction";
 import { useUndoableDelete } from "@/lib/hooks/useUndoableDelete";
 import { useUnsavedChangesGuard } from "@/lib/hooks/useUnsavedChangesGuard";
+import { cn } from "@/lib/utils";
 import type { ClientBookEntry } from "@/lib/clients/clientBookStats";
 import type { Client, ClientSocialAccount } from "@/lib/types";
 
@@ -27,8 +29,13 @@ export function ClientsClient({
 }: {
   initialClients: ClientBookEntry[];
 }) {
+  const searchParams = useSearchParams();
+  const queryClientId = searchParams.get("id")?.trim() || null;
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [clients, setClients] = useState(initialClients);
+  const [highlightedClientId, setHighlightedClientId] = useState<string | null>(
+    null
+  );
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -97,6 +104,20 @@ export function ClientsClient({
   useEffect(() => {
     setClients(initialClients);
   }, [initialClients]);
+
+  useEffect(() => {
+    if (!queryClientId) return;
+    const exists = clients.some((row) => row.id === queryClientId);
+    if (!exists) return;
+    setHighlightedClientId(queryClientId);
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.querySelector(
+        `[data-client-id="${CSS.escape(queryClientId)}"]`
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [clients, queryClientId]);
 
   useEffect(() => {
     if (pendingReset) {
@@ -360,7 +381,12 @@ export function ClientsClient({
               {clients.map((client) => (
                 <li
                   key={client.id}
-                  className="flex items-start justify-between gap-3 p-4 hover:bg-bg-secondary/50"
+                  data-client-id={client.id}
+                  className={cn(
+                    "flex items-start justify-between gap-3 p-4 hover:bg-bg-secondary/50 transition-colors",
+                    highlightedClientId === client.id &&
+                      "bg-bg-elevated/40 ring-1 ring-inset ring-text-primary/50"
+                  )}
                 >
                   <div className="min-w-0">
                     <p className="text-[14px] text-text-primary">{client.name}</p>

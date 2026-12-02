@@ -430,7 +430,7 @@ export function HomeClient({ data }: { data: HomeData }) {
               {data.recentQuotations.map((quote) => (
                 <li key={quote.id}>
                   <Link
-                    href="/dashboard/quotations"
+                    href={`/dashboard/quotations?id=${encodeURIComponent(quote.id)}`}
                     className="flex items-center justify-between gap-3 border border-border bg-bg-primary/40 px-3 py-2.5 hover:bg-bg-elevated/40 transition-colors"
                   >
                     <div className="min-w-0">
@@ -555,7 +555,7 @@ export function HomeClient({ data }: { data: HomeData }) {
               {data.recentClients.map((client) => (
                 <li key={client.id}>
                   <Link
-                    href="/dashboard/clients"
+                    href={`/dashboard/clients?id=${encodeURIComponent(client.id)}`}
                     className="flex items-center gap-2 border border-border bg-bg-primary/40 px-3 py-2.5 hover:bg-bg-elevated/40 transition-colors"
                   >
                     <User

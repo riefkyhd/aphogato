@@ -144,22 +144,106 @@ export function QuotationClient({
     "You have an unsaved quotation draft. Leave this page?"
   );
 
-  const loadSavedItem = useCallback((item: SavedQuotation) => {
-    setSavedId(item.id);
-    setRevisionParentId(item.parent_id);
-    setDraftRevision(item.revision);
-    setDraft(savedQuotationToDraft(item));
-    toast.success(`Loaded ${item.quote_number}`);
-  }, []);
+  const deepLinkKey = useMemo(() => {
+    if (queryQuoteId) return `id:${queryQuoteId}`;
+    if (queryProjectId || queryClient || queryTitle) {
+      return `prefill:${queryProjectId ?? ""}|${queryClient ?? ""}|${queryTitle ?? ""}`;
+    }
+    return null;
+  }, [queryQuoteId, queryProjectId, queryClient, queryTitle]);
+
+  const hasHydratedRef = useRef(false);
+  const lastProcessedDeepLinkRef = useRef<string | null>(null);
+  const ignoringOldKeyRef = useRef<string | null | undefined>(undefined);
+  const expectedKeyRef = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    setSavedQuotations(initialSavedQuotations);
+  }, [initialSavedQuotations]);
+
+  const syncQuoteUrl = useCallback(
+    (nextId: string | null) => {
+      const nextKey = nextId ? `id:${nextId}` : null;
+      lastProcessedDeepLinkRef.current = nextKey;
+      if (nextKey !== deepLinkKey) {
+        ignoringOldKeyRef.current = deepLinkKey;
+        expectedKeyRef.current = nextKey;
+        const target = nextId
+          ? `/dashboard/quotations?id=${encodeURIComponent(nextId)}`
+          : "/dashboard/quotations";
+        router.replace(target, { scroll: false });
+      }
+    },
+    [deepLinkKey, router]
+  );
+
+  const loadSavedItem = useCallback(
+    (
+      item: SavedQuotation,
+      opts?: { silent?: boolean; syncUrl?: boolean }
+    ) => {
+      setSavedId(item.id);
+      setRevisionParentId(item.parent_id);
+      setDraftRevision(item.revision);
+      setDraft(savedQuotationToDraft(item));
+      if (opts?.syncUrl !== false) {
+        syncQuoteUrl(item.id);
+      }
+      if (!opts?.silent) {
+        toast.success(`Loaded ${item.quote_number}`);
+      }
+    },
+    [syncQuoteUrl]
+  );
+
+  const applyPrefillDraft = useCallback(
+    (sourceList: SavedQuotation[]) => {
+      setSavedId(null);
+      setRevisionParentId(null);
+      setDraftRevision(0);
+      const blank = createBlankQuotation(peekNextBaseQuoteNumber(sourceList));
+      setDraft({
+        ...blank,
+        projectId: queryProjectId || null,
+        clientName: queryClient || "",
+        projectTitle: queryTitle || "",
+      });
+    },
+    [queryClient, queryProjectId, queryTitle]
+  );
 
   const startNewBaseDraft = useCallback(() => {
     setSavedId(null);
     setRevisionParentId(null);
     setDraftRevision(0);
     setDraft(createBlankQuotation(peekNextBaseQuoteNumber(savedQuotations)));
-  }, [savedQuotations]);
+    syncQuoteUrl(null);
+  }, [savedQuotations, syncQuoteUrl]);
 
   useEffect(() => {
+    if (hasHydratedRef.current) return;
+    hasHydratedRef.current = true;
+
+    if (queryQuoteId) {
+      const match = initialSavedQuotations.find((q) => q.id === queryQuoteId);
+      if (match) {
+        lastProcessedDeepLinkRef.current = deepLinkKey;
+        setSavedId(match.id);
+        setRevisionParentId(match.parent_id);
+        setDraftRevision(match.revision);
+        setDraft(savedQuotationToDraft(match));
+        setHydrated(true);
+        return;
+      }
+    }
+
+    if (queryProjectId || queryClient || queryTitle) {
+      lastProcessedDeepLinkRef.current = deepLinkKey;
+      applyPrefillDraft(initialSavedQuotations);
+      setHydrated(true);
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(QUOTATION_STORAGE_KEY);
       const snapshot = raw
@@ -182,42 +266,63 @@ export function QuotationClient({
     } finally {
       setHydrated(true);
     }
-  }, [initialSavedQuotations]);
+  }, [
+    applyPrefillDraft,
+    deepLinkKey,
+    initialSavedQuotations,
+    queryClient,
+    queryProjectId,
+    queryQuoteId,
+    queryTitle,
+  ]);
 
-  const deepLinkHandledRef = useRef(false);
   useEffect(() => {
-    if (!hydrated || deepLinkHandledRef.current) return;
+    if (!hydrated) return;
+
+    if (ignoringOldKeyRef.current !== undefined) {
+      if (deepLinkKey === ignoringOldKeyRef.current) {
+        return;
+      }
+      ignoringOldKeyRef.current = undefined;
+      if (deepLinkKey === expectedKeyRef.current) {
+        expectedKeyRef.current = undefined;
+        lastProcessedDeepLinkRef.current = deepLinkKey;
+        return;
+      }
+      expectedKeyRef.current = undefined;
+    }
+
+    if (!deepLinkKey) {
+      lastProcessedDeepLinkRef.current = null;
+      return;
+    }
+
+    if (lastProcessedDeepLinkRef.current === deepLinkKey) return;
+
     if (queryQuoteId) {
       const match = savedQuotations.find((q) => q.id === queryQuoteId);
       if (match) {
-        deepLinkHandledRef.current = true;
-        loadSavedItem(match);
-        return;
+        lastProcessedDeepLinkRef.current = deepLinkKey;
+        loadSavedItem(match, { silent: isLocked, syncUrl: false });
       }
+      return;
     }
+
     if (queryProjectId || queryClient || queryTitle) {
-      deepLinkHandledRef.current = true;
-      setSavedId(null);
-      setRevisionParentId(null);
-      setDraftRevision(0);
-      const blank = createBlankQuotation(
-        peekNextBaseQuoteNumber(savedQuotations)
-      );
-      setDraft({
-        ...blank,
-        projectId: queryProjectId || null,
-        clientName: queryClient || "",
-        projectTitle: queryTitle || "",
-      });
+      lastProcessedDeepLinkRef.current = deepLinkKey;
+      applyPrefillDraft(savedQuotations);
     }
   }, [
+    applyPrefillDraft,
+    deepLinkKey,
     hydrated,
-    queryQuoteId,
-    queryProjectId,
+    isLocked,
+    loadSavedItem,
     queryClient,
+    queryProjectId,
+    queryQuoteId,
     queryTitle,
     savedQuotations,
-    loadSavedItem,
   ]);
 
   useEffect(() => {
@@ -388,9 +493,10 @@ export function QuotationClient({
         ...savedQuotationToDraft(source),
         quoteNumber: next.quoteNumber,
       });
+      syncQuoteUrl(null);
       toast.success(`Revision draft ${next.quoteNumber} ready`);
     },
-    [savedQuotations]
+    [savedQuotations, syncQuoteUrl]
   );
 
   const requestNewDraft = useCallback(() => {
@@ -471,6 +577,7 @@ export function QuotationClient({
         const next = prev.filter((item) => item.id !== saved.id);
         return [saved, ...next];
       });
+      syncQuoteUrl(saved.id);
       toast.success(
         saved.revision > 0 ? "Revision saved" : "Quotation saved"
       );
@@ -479,7 +586,7 @@ export function QuotationClient({
     } finally {
       setSaving(false);
     }
-  }, [draft, draftRevision, revisionParentId, savedId]);
+  }, [draft, draftRevision, revisionParentId, savedId, syncQuoteUrl]);
 
   const handleLoadSaved = useCallback(
     (item: SavedQuotation) => {

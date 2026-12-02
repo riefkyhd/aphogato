@@ -208,6 +208,7 @@ export function CommandPalette() {
         label: a.label,
         hint: a.hint,
         icon: a.icon,
+        href: undefined as string | undefined,
         run: () => a.run(router),
       })),
       ...results.map((r) => ({
@@ -216,10 +217,23 @@ export function CommandPalette() {
         label: r.title,
         hint: r.subtitle ?? TYPE_LABEL[r.type],
         icon: TYPE_ICON[r.type],
+        href: r.href,
         run: () => router.push(r.href),
       })),
     ];
   }, [quickActions, query, results, router]);
+
+  const executeItem = useCallback(
+    (item: (typeof items)[number]) => {
+      const currentKey = `${window.location.pathname}${window.location.search}`;
+      if (!item.href || item.href !== currentKey) {
+        startRouteProgress();
+      }
+      item.run();
+      closePalette();
+    },
+    [closePalette]
+  );
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
@@ -232,9 +246,7 @@ export function CommandPalette() {
       e.preventDefault();
       const item = items[highlightIndex];
       if (item) {
-        startRouteProgress();
-        item.run();
-        closePalette();
+        executeItem(item);
       }
     }
   }
@@ -299,11 +311,7 @@ export function CommandPalette() {
                           : "text-text-secondary hover:bg-bg-primary/40 hover:text-text-primary"
                       )}
                       onMouseEnter={() => setHighlightIndex(idx)}
-                      onClick={() => {
-                        startRouteProgress();
-                        item.run();
-                        closePalette();
-                      }}
+                      onClick={() => executeItem(item)}
                     >
                       <Icon className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
                       <span className="min-w-0 flex-1 text-[13px] truncate">

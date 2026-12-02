@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { FEATURES } from "@/lib/features";
 import { FeatureDisabled } from "@/components/FeatureDisabled";
@@ -34,5 +35,9 @@ export default async function ClientsPage() {
     eventsRes.data ?? []
   );
 
-  return <ClientsClient initialClients={clientsWithStats} />;
+  return (
+    <Suspense fallback={null}>
+      <ClientsClient initialClients={clientsWithStats} />
+    </Suspense>
+  );
 }

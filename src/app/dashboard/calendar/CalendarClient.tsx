@@ -220,6 +220,27 @@ export function CalendarClient({
     router.replace("/dashboard/calendar", { scroll: false });
   }, [router, searchParams]);
 
+  useEffect(() => {
+    if (searchParams.get("new") === "1") return;
+    const queryEventId =
+      searchParams.get("event")?.trim() || searchParams.get("id")?.trim();
+    if (!queryEventId) return;
+
+    const match = events.find((ev) => ev.id === queryEventId);
+    if (!match) return;
+
+    try {
+      const parsed = parseISO(match.shoot_date);
+      if (!Number.isNaN(parsed.getTime())) {
+        setCurrentMonth(startOfMonth(parsed));
+      }
+    } catch {
+      // Ignore malformed dates and keep active month
+    }
+    openEvent(match);
+    router.replace("/dashboard/calendar", { scroll: false });
+  }, [events, openEvent, router, searchParams]);
+
   const openEditEvent = useCallback(() => {
     if (!panelEvent) return;
     setFormPrefill(null);
