@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FEATURES } from "@/lib/features";
 import { DashboardMain } from "@/components/layout/DashboardShell";
+import { useSyncRouteHeader } from "@/components/layout/RouteHeaderContext";
 import { BackNavLink } from "@/components/BackNavLink";
 import { ArrowLeft, FileText, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
@@ -80,6 +81,11 @@ export function ProjectDetailClient({
   useEffect(() => {
     setProjectState(project);
   }, [project]);
+
+  useSyncRouteHeader({
+    title: projectState.name,
+    backHref: "/dashboard/galleries",
+  });
 
   useEffect(() => {
     if (!FEATURES.faceSearch || !projectState.face_search_enabled) return;
@@ -223,7 +229,7 @@ export function ProjectDetailClient({
         }
         toast.success("Project deleted");
         setDeleteProjectOpen(false);
-        router.push("/dashboard");
+        router.push("/dashboard/galleries");
         router.refresh();
       } catch {
         toast.error("Failed to delete project");
@@ -329,8 +335,8 @@ export function ProjectDetailClient({
 
       <DashboardMain>
         <BackNavLink
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-4"
+          href="/dashboard/galleries"
+          className="hidden lg:inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-4"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           All projects

@@ -155,7 +155,7 @@ export function ProjectBoardClient({
     : BOARD_COLUMNS;
 
   return (
-    <DashboardMain className="flex flex-col min-h-[calc(100dvh-3.5rem)] md:min-h-[calc(100vh-60px)]">
+    <DashboardMain className="flex flex-col min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]">
       <ProjectsPageHeader title="Pipeline" />
 
       <MediaLoadStatusProvider>

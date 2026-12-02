@@ -1,12 +1,11 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
-import { BackNavLink } from "@/components/BackNavLink";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormActions } from "@/components/ui/FormActions";
@@ -228,14 +227,6 @@ export function ClientsClient({
         onClose={confirmAction.close}
         onConfirm={confirmAction.confirm}
       />
-      <BackNavLink
-        href="/dashboard"
-        className="inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-6"
-      >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-        Home
-      </BackNavLink>
-
       <header className="mb-8 border-b border-border pb-6">
         <h1 className="text-xl sm:text-2xl font-light tracking-[0.05em] uppercase">
           Client book

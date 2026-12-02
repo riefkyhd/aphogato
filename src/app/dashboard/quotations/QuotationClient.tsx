@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUpRight, FileDown, Lock, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, FileDown, Lock, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,7 +20,6 @@ import { LaunchProjectDialog } from "@/components/quotations/LaunchProjectDialog
 import { QuotationPageFrame } from "@/components/quotations/QuotationPageFrame";
 import { QuotationPreview } from "@/components/quotations/QuotationPreview";
 import { ServiceTagSelector } from "@/components/common/ServiceTagSelector";
-import { BackNavLink } from "@/components/BackNavLink";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -578,14 +577,6 @@ export function QuotationClient({
         }}
         onConfirm={() => void handleDeleteSaved()}
       />
-      <BackNavLink
-        href="/dashboard"
-        className="inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-6"
-      >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-        Home
-      </BackNavLink>
-
       <SalesSectionNav className="mb-6" />
 
       <header className="mb-8 border-b border-border pb-6">
@@ -1246,7 +1237,7 @@ export function QuotationClient({
         </div>
       </div>
       {canSave || exporting || activeSavedQuote ? (
-        <div className="lg:hidden sticky bottom-0 -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-3 flex gap-2 z-30 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        <div className="lg:hidden sticky bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-2.5 flex gap-2 z-30">
           {activeSavedQuote ? (
             activeSavedQuote.project_id ? (
               <Link
@@ -1306,7 +1297,7 @@ export function QuotationClient({
 
       {isLocked ? (
         <div
-          className="fixed inset-x-0 bottom-0 top-14 md:top-[60px] z-[45] flex items-center justify-center p-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 top-14 bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-[var(--dashboard-sidebar-width-desktop,240px)] z-[35] flex items-center justify-center p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quotation-lock-title"

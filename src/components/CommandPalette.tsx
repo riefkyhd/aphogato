@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/RouteHeaderContext";
 import { FEATURES } from "@/lib/features";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { cn } from "@/lib/utils";
@@ -129,7 +130,7 @@ export function CommandPalette() {
     abortRef.current?.abort();
   }, []);
 
-  // Global keybinding: Cmd/Ctrl+K toggles the palette.
+  // Global keybinding (Cmd/Ctrl+K) + custom trigger event from Topbar / MobileTopBar.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -140,8 +141,15 @@ export function CommandPalette() {
         closePalette();
       }
     }
+    function onOpenEvent() {
+      setOpen(true);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
+    };
   }, [open, closePalette]);
 
   useEffect(() => {

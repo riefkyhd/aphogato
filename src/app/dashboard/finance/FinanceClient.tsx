@@ -868,7 +868,7 @@ export function FinanceClient({
 
       {isLocked ? (
         <div
-          className="fixed inset-x-0 bottom-0 top-14 md:top-[60px] z-[45] flex items-center justify-center p-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 top-14 bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-[var(--dashboard-sidebar-width-desktop,240px)] z-[35] flex items-center justify-center p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="finance-lock-title"

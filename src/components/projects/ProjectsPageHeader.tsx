@@ -42,7 +42,7 @@ export function ProjectsPageHeader({
         ) : null}
       </div>
       {FEATURES.projectPipeline ? (
-        <div className="flex justify-center sm:justify-start mt-4 sm:mt-5 border-t border-border pt-4">
+        <div className="mt-4 sm:mt-5">
           <ProjectsViewToggle />
         </div>
       ) : null}

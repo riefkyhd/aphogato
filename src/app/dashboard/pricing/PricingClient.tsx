@@ -2,7 +2,6 @@
 
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   FileDown,
   FileText,
@@ -16,7 +15,6 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
-import { BackNavLink } from "@/components/BackNavLink";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -251,14 +249,6 @@ export function PricingClient({
         onClose={confirmAction.close}
         onConfirm={confirmAction.confirm}
       />
-      <BackNavLink
-        href="/dashboard"
-        className="inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-6"
-      >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-        Home
-      </BackNavLink>
-
       <SalesSectionNav className="mb-6" />
 
       <header className="mb-8 border-b border-border pb-6">

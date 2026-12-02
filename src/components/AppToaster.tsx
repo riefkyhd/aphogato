@@ -19,6 +19,10 @@ export function AppToaster() {
     <Toaster
       theme="dark"
       position="bottom-center"
+      offset={24}
+      mobileOffset={{
+        bottom: "calc(4.5rem + env(safe-area-inset-bottom))",
+      }}
       toastOptions={{
         style: {
           background: "#141414",

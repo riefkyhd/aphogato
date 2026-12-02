@@ -1,13 +1,13 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { FEATURES } from "@/lib/features";
+import { cn } from "@/lib/utils";
 
 export function ProjectsViewToggle() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   if (!FEATURES.projectPipeline) return null;
 
@@ -16,21 +16,36 @@ export function ProjectsViewToggle() {
     pathname === "/dashboard/galleries/board" ||
     pathname === "/dashboard/board";
 
-  const view = isPipeline ? "pipeline" : "grid";
-
   return (
-    <SegmentedControl
-      value={view}
+    <div
+      role="navigation"
       aria-label="Projects view"
-      options={[
-        { value: "grid", label: "Grid" },
-        { value: "pipeline", label: "Pipeline" },
-      ]}
-      onChange={(next) => {
-        router.push(
-          next === "pipeline" ? "/dashboard?view=pipeline" : "/dashboard"
-        );
-      }}
-    />
+      className="flex items-center gap-5 border-b border-border overflow-x-auto no-scrollbar"
+    >
+      <Link
+        href="/dashboard/galleries"
+        aria-current={!isPipeline ? "page" : undefined}
+        className={cn(
+          "inline-flex items-center min-h-[40px] py-2 text-[11px] uppercase tracking-label whitespace-nowrap border-b-2 -mb-px transition-colors shrink-0",
+          !isPipeline
+            ? "border-text-primary text-text-primary font-medium"
+            : "border-transparent text-text-muted hover:text-text-primary"
+        )}
+      >
+        Grid
+      </Link>
+      <Link
+        href="/dashboard/galleries?view=pipeline"
+        aria-current={isPipeline ? "page" : undefined}
+        className={cn(
+          "inline-flex items-center min-h-[40px] py-2 text-[11px] uppercase tracking-label whitespace-nowrap border-b-2 -mb-px transition-colors shrink-0",
+          isPipeline
+            ? "border-text-primary text-text-primary font-medium"
+            : "border-transparent text-text-muted hover:text-text-primary"
+        )}
+      >
+        Pipeline
+      </Link>
+    </div>
   );
 }

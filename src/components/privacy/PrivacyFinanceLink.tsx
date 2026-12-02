@@ -9,12 +9,16 @@ import { financeIsActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 export function PrivacyFinanceLink({
-  label = "Finance & Sales",
+  label = "Finance",
+  icon,
+  collapsed = false,
   className,
   onClick,
   onActiveTap,
 }: {
   label?: string;
+  icon?: React.ReactNode;
+  collapsed?: boolean;
   className?: string;
   onClick?: () => void;
   onActiveTap?: () => void;
@@ -26,13 +30,15 @@ export function PrivacyFinanceLink({
   if (!FEATURES.finance) return null;
 
   const active = financeIsActive(pathname);
+  const showLocked = settingsLoaded && pinEnabled && isLocked;
 
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      aria-label={showLocked ? `${label} (locked)` : label}
       className={cn(
-        "inline-flex items-center gap-1.5 text-[12px] uppercase tracking-label transition-colors",
+        "relative flex items-center gap-2.5 text-[12px] tracking-[0.02em] transition-colors",
         active
           ? "text-text-primary"
           : "text-text-secondary hover:text-text-primary",
@@ -43,13 +49,18 @@ export function PrivacyFinanceLink({
         if (financeIsActive(pathname)) onActiveTap?.();
       }}
     >
-      {label}
-      {settingsLoaded && pinEnabled && isLocked ? (
-        <Lock className="h-3 w-3 opacity-70" aria-hidden />
+      {icon ? <span className="shrink-0">{icon}</span> : null}
+      {!collapsed ? <span className="truncate flex-1">{label}</span> : null}
+      {showLocked ? (
+        <Lock
+          className={cn(
+            "h-3.5 w-3.5 shrink-0 opacity-70",
+            collapsed && "absolute right-1.5 top-1.5 h-2.5 w-2.5"
+          )}
+          aria-hidden
+        />
       ) : null}
-      {settingsLoaded && pinEnabled && isLocked ? (
-        <span className="sr-only">(locked)</span>
-      ) : null}
+      {showLocked ? <span className="sr-only">(locked)</span> : null}
     </Link>
   );
 }

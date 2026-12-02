@@ -40,7 +40,10 @@ export function SalesSectionNav({ className }: { className?: string }) {
 
   return (
     <nav
-      className={cn("flex flex-wrap gap-2", className)}
+      className={cn(
+        "lg:hidden -mx-4 px-4 sm:-mx-6 sm:px-6 flex items-center gap-5 border-b border-border overflow-x-auto no-scrollbar",
+        className
+      )}
       aria-label="Finance and sales section"
     >
       {visible.map((tab) => {
@@ -53,10 +56,10 @@ export function SalesSectionNav({ className }: { className?: string }) {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "px-3 py-2 sm:py-1.5 text-[11px] uppercase tracking-label border transition-colors",
+              "inline-flex items-center min-h-[44px] py-2.5 text-[11px] uppercase tracking-label whitespace-nowrap border-b-2 -mb-px transition-colors shrink-0",
               active
-                ? "border-text-primary text-text-primary bg-bg-secondary"
-                : "border-border text-text-secondary hover:text-text-primary"
+                ? "border-text-primary text-text-primary font-medium"
+                : "border-transparent text-text-muted hover:text-text-primary"
             )}
           >
             {tab.label}

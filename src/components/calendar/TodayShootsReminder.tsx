@@ -91,7 +91,7 @@ export function TodayShootsReminder({
     <div
       role="status"
       className={cn(
-        "border-b border-status-editing/50 bg-bg-secondary",
+        "border-b border-status-editing/50 bg-bg-secondary print:hidden",
         className
       )}
     >

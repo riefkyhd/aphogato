@@ -33,10 +33,10 @@ export function UploadProgressDock({
 
       <div
         className={cn(
-          "fixed z-[101] border border-border bg-bg-elevated shadow-2xl transition-all duration-200",
+          "fixed z-[101] border border-border bg-bg-elevated shadow-2xl transition-all duration-200 print:hidden",
           expanded
-            ? "bottom-6 right-6 left-6 sm:left-auto sm:w-[min(440px,calc(100vw-3rem))] rounded-sm px-5 py-5"
-            : "bottom-6 right-6 w-[min(380px,calc(100vw-2rem))] rounded-sm px-5 py-4"
+            ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 left-4 sm:right-6 sm:left-auto sm:w-[min(440px,calc(100vw-3rem))] rounded-sm px-5 py-5"
+            : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 sm:right-6 w-[min(380px,calc(100vw-2rem))] rounded-sm px-5 py-4"
         )}
         role="status"
         aria-live="polite"

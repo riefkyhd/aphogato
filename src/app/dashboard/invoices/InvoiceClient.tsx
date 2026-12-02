@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeft, FileDown, FileText, Lock } from "lucide-react";
+import { FileDown, FileText, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { BackNavLink } from "@/components/BackNavLink";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
 import { InvoicePreview } from "@/components/invoices/InvoicePreview";
 import { QuotationPageFrame } from "@/components/quotations/QuotationPageFrame";
@@ -135,14 +134,6 @@ export function InvoiceClient({
   return (
     <DashboardMain>
       <div className={cn(isLocked && "blur-md pointer-events-none select-none")}>
-        <BackNavLink
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-6"
-        >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-        Home
-      </BackNavLink>
-
       <SalesSectionNav className="mb-6" />
 
       <header className="mb-8 border-b border-border pb-6">
@@ -496,7 +487,7 @@ export function InvoiceClient({
           ) : null}
         </div>
 
-        <div className="xl:sticky xl:top-6">
+        <div className="xl:sticky xl:top-[4.75rem]">
           <p className="text-[11px] uppercase tracking-label text-text-muted mb-3">
             Preview
           </p>
@@ -518,7 +509,7 @@ export function InvoiceClient({
         </div>
       </div>
         {selectedQuotation ? (
-          <div className="lg:hidden sticky bottom-0 -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-3 flex gap-2 z-30 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+          <div className="lg:hidden sticky bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-2.5 flex gap-2 z-30">
             <Button
               type="button"
               size="sm"
@@ -536,7 +527,7 @@ export function InvoiceClient({
 
       {isLocked ? (
         <div
-          className="fixed inset-x-0 bottom-0 top-14 md:top-[60px] z-[45] flex items-center justify-center p-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 top-14 bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-[var(--dashboard-sidebar-width-desktop,240px)] z-[35] flex items-center justify-center p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="invoice-lock-title"

@@ -485,7 +485,7 @@ export function CalendarClient({
   }, [isGoogleConnected]);
 
   return (
-    <DashboardMain className="min-h-[calc(100dvh-3.5rem)] md:min-h-[calc(100vh-60px)] flex flex-col">
+    <DashboardMain className="min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)] flex flex-col">
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-light tracking-[0.05em] uppercase">
           Calendar

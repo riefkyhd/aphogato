@@ -11,7 +11,7 @@ export default function DomainVerificationPage() {
       <ContentColumn size="lg">
       <Link
         href="/dashboard/settings"
-        className="text-[11px] uppercase tracking-label text-text-muted hover:text-text-primary mb-6 inline-block"
+        className="hidden lg:inline-block text-[11px] uppercase tracking-label text-text-muted hover:text-text-primary mb-6"
       >
         ← Settings
       </Link>

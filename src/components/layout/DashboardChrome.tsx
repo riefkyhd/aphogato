@@ -1,16 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DashboardTodayReminder } from "@/app/dashboard/DashboardTodayReminder";
 import { CommandPalette } from "@/components/CommandPalette";
-import { Navbar } from "@/components/Navbar";
+import {
+  DashboardSidebar,
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EXPANDED_WIDTH,
+} from "@/components/layout/DashboardSidebar";
+import { DashboardTopbar } from "@/components/layout/DashboardTopbar";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { MobileTopBar } from "@/components/layout/MobileTopBar";
+import { RouteHeaderProvider } from "@/components/layout/RouteHeaderContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { FEATURES } from "@/lib/features";
 import type { CalendarEvent } from "@/lib/types";
 
-/** Navbar + today banner; loads non-critical calendar data after first paint. */
+/** Responsive App Shell (Sidebar + Topbar on desktop, TopBar + BottomNav on mobile). */
 export function DashboardChrome({ children }: { children: React.ReactNode }) {
   const [todayEvents, setTodayEvents] = useState<CalendarEvent[]>([]);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [animateSidebar, setAnimateSidebar] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+      if (stored === "true") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setAnimateSidebar(true);
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (!FEATURES.todayShootsReminder) return;
@@ -33,20 +69,41 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const shootsToday = FEATURES.todayShootsReminder ? todayEvents.length : 0;
+  const sidebarWidthPx = sidebarCollapsed
+    ? SIDEBAR_COLLAPSED_WIDTH
+    : SIDEBAR_EXPANDED_WIDTH;
+
   return (
-    <>
-      <Navbar
-        isAuthenticated
-        shootsToday={FEATURES.todayShootsReminder ? todayEvents.length : 0}
-      />
-      <div className="pt-14 md:pt-[60px] flex flex-col min-h-[calc(100dvh-3.5rem)] md:min-h-[calc(100dvh-60px)]">
-        {FEATURES.todayShootsReminder ? (
-          <DashboardTodayReminder initialEvents={todayEvents} />
-        ) : null}
-        {children}
+    <RouteHeaderProvider>
+      <div
+        className="flex min-h-dvh bg-bg-primary text-text-primary"
+        style={
+          {
+            "--dashboard-sidebar-width-desktop": `${sidebarWidthPx}px`,
+          } as CSSProperties
+        }
+      >
+        <DashboardSidebar
+          collapsed={sidebarCollapsed}
+          animateTransition={animateSidebar}
+          onToggleCollapse={toggleSidebar}
+          shootsToday={shootsToday}
+        />
+
+        <div className="flex-1 min-w-0 flex flex-col min-h-dvh">
+          <DashboardTopbar />
+          <MobileTopBar />
+          {FEATURES.todayShootsReminder ? (
+            <DashboardTodayReminder initialEvents={todayEvents} />
+          ) : null}
+          <div className="flex-1 min-w-0 flex flex-col">{children}</div>
+        </div>
       </div>
+
+      <MobileBottomNav shootsToday={shootsToday} />
       <CommandPalette />
       <OfflineBanner />
-    </>
+    </RouteHeaderProvider>
   );
 }
