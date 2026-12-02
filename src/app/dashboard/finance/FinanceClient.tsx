@@ -1,12 +1,13 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { Eye, EyeOff, FileDown, Loader2, Lock } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
 import { EventFinanceDetail } from "@/components/finance/EventFinanceDetail";
+import { ExportFinanceReportModal } from "@/components/finance/ExportFinanceReportModal";
 import {
   EventFinanceFilter,
   getEventsWithFinanceInPeriod,
@@ -101,6 +102,7 @@ export function FinanceClient({
 
   const [incomeModal, setIncomeModal] = useState(false);
   const [expenseModal, setExpenseModal] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [editingIncome, setEditingIncome] = useState<IncomeEntry | null>(null);
   const [editingExpense, setEditingExpense] = useState<ExpenseEntry | null>(null);
   const [saving, setSaving] = useState(false);
@@ -374,6 +376,16 @@ export function FinanceClient({
 
   const showAmounts = moneyVisible && !isLocked;
 
+  function handleOpenReportModal() {
+    guardSensitiveAction(
+      () => setReportModalOpen(true),
+      {
+        title: "Export finance report",
+        description: "Enter your privacy PIN to view and export the PDF report.",
+      }
+    );
+  }
+
   function handleExportCsv() {
     guardSensitiveAction(
       () => {
@@ -489,6 +501,19 @@ export function FinanceClient({
             />
           </div>
           <PageToolbarActions>
+            <Tooltip label="Preview & export PDF finance report">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={toolbarButtonClass}
+                aria-label="Export PDF report"
+                onClick={handleOpenReportModal}
+              >
+                <FileDown className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                PDF Report
+              </Button>
+            </Tooltip>
             <Tooltip label="Export finance data as CSV">
               <Button
                 type="button"
@@ -825,6 +850,19 @@ export function FinanceClient({
 
           return true;
         }}
+      />
+      <ExportFinanceReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        year={year}
+        month={month}
+        periodLabel={formatReportPeriodLabel(year, month)}
+        income={income}
+        expenses={expenses}
+        events={events}
+        projects={projects}
+        selectedEventId={selectedEventId || undefined}
+        onDownloadCsv={handleExportCsv}
       />
       </div>
 
