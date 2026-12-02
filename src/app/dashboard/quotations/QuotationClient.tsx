@@ -813,7 +813,7 @@ export function QuotationClient({
                 <p className="text-[11px] text-text-muted mt-1.5">
                   {draft.paymentTerms === "full"
                     ? "Full payment billed upon invoice delivery. No upfront booking deposit required."
-                    : "Standard booking terms: 50% deposit required to secure date, 50% balance upon delivery."}
+                    : "Standard booking terms: 50% deposit required to secure date, 50% balance due no later than D-1 or on D-Day after the event."}
                 </p>
               </div>
 
