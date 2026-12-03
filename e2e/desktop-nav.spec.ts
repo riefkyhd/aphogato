@@ -93,11 +93,15 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
     ];
 
     const breadcrumbNav = page.locator('header nav[aria-label="Breadcrumb"]');
+    const sidebarNav = page.locator('aside[aria-label="Dashboard navigation"]');
 
     for (const entry of routeBreadcrumbs) {
       await page.goto(entry.path);
       await expect(breadcrumbNav).toBeVisible();
       await expect(breadcrumbNav).toHaveText(entry.expected);
+      await expect(
+        sidebarNav.locator('a[aria-current="page"]')
+      ).toHaveAttribute("href", entry.path);
     }
 
     // Open CommandPalette via Topbar Search button
@@ -106,6 +110,8 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
       .click();
     const paletteDialog = page.locator('[aria-labelledby="command-palette-title"]');
     await expect(paletteDialog).toBeVisible();
+    await expect(paletteDialog.locator("#command-palette-title")).toBeAttached();
+    await expect(page.locator("#command-palette-input")).toBeFocused();
 
     // Close via Escape
     await page.keyboard.press("Escape");
@@ -115,6 +121,7 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
     await page.keyboard.press(`${modifier}+k`);
     await expect(paletteDialog).toBeVisible();
+    await expect(page.locator("#command-palette-input")).toBeFocused();
 
     // Type query and navigate via quick action cleanly via persistent shell (top progress bar mounted, no full-screen overlay)
     await expect(page.locator('[data-testid="top-route-progress"]')).toBeAttached();
@@ -262,5 +269,43 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
 
     guard.assertClean();
     guard.dispose();
+  });
+
+  test("tablet (768x1024) maintains zero horizontal overflow across primary routes", async ({
+    browser,
+  }) => {
+    const tabletCtx = await browser.newContext({
+      viewport: { width: 768, height: 1024 },
+      storageState: "e2e/.auth/user.json",
+    });
+    const page = await tabletCtx.newPage();
+    const guard = attachRuntimeGuards(page);
+
+    const routes = [
+      "/dashboard",
+      "/dashboard/galleries",
+      "/dashboard/quotations",
+      "/dashboard/invoices",
+      "/dashboard/finance",
+      "/dashboard/settings",
+    ];
+
+    for (const route of routes) {
+      await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("main").first()).toBeVisible();
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(
+        overflow.scrollWidth,
+        `Tablet horizontal overflow on ${route}: scrollWidth=${overflow.scrollWidth} > innerWidth=${overflow.innerWidth}`
+      ).toBeLessThanOrEqual(overflow.innerWidth);
+    }
+
+    guard.assertClean();
+    guard.dispose();
+    await tabletCtx.close();
   });
 });

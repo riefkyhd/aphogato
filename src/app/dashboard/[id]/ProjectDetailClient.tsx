@@ -9,8 +9,7 @@ import {
   useSyncRouteHeader,
 } from "@/components/layout/RouteHeaderContext";
 import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
-import { BackNavLink } from "@/components/BackNavLink";
-import { ArrowLeft, FileText, Plus, Receipt } from "lucide-react";
+import { FileText, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { DeletePhotosDialog } from "@/components/DeletePhotosDialog";
@@ -352,14 +351,6 @@ export function ProjectDetailClient({
       />
 
       <DashboardMain>
-        <BackNavLink
-          href="/dashboard/galleries"
-          className="hidden lg:inline-flex items-center gap-2 text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-colors mb-4"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-          All projects
-        </BackNavLink>
-
         <header className="mb-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
             <div className="min-w-0 flex-1">

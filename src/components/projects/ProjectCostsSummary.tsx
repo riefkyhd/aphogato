@@ -93,7 +93,9 @@ export function ProjectCostsSummary({
           </p>
           <p className="mt-1 text-[11px] text-text-muted">
             {quotation ? quotation.quote_number : "No quotation linked"}
-            {isForeign && quotation ? ` · ${formatMoney(quotation.subtotal, quotation.currency)}` : ""}
+            {isForeign && quotation && showAmounts
+              ? ` · ${formatMoney(quotation.subtotal, quotation.currency)}`
+              : ""}
           </p>
         </div>
 
@@ -114,7 +116,7 @@ export function ProjectCostsSummary({
             <span className="text-[11px] uppercase tracking-label text-text-muted">
               Net Shoot Profit
             </span>
-            {quotedRevenueIdr > 0 ? (
+            {quotedRevenueIdr > 0 && showAmounts ? (
               <span className="text-[10px] uppercase tracking-label px-2 py-0.5 rounded-sm bg-status-delivered/10 text-status-delivered border border-status-delivered/20">
                 {marginPercent}% Margin
               </span>

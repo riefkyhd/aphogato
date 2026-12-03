@@ -25,7 +25,7 @@ export function DashboardPageShell({
 }) {
   return (
     <main
-      className={cn("py-6 sm:py-10", className)}
+      className={cn("pt-5 pb-24 sm:pt-7 lg:py-8 lg:pb-10", className)}
       aria-busy="true"
       aria-live="polite"
       aria-label={label}

@@ -177,7 +177,6 @@ export function FinanceSkeleton() {
 export function ClientsSkeleton() {
   return (
     <DashboardPageShell label="Loading clients">
-      <Skeleton className="h-4 w-28 mb-6" />
       <header className="mb-8 border-b border-border pb-6 space-y-3">
         <Skeleton className="h-7 w-40 sm:h-8" />
         <Skeleton className="h-4 w-full max-w-2xl" />
@@ -203,7 +202,11 @@ export function ClientsSkeleton() {
 export function PricingSkeleton() {
   return (
     <DashboardPageShell label="Loading price list">
-      <Skeleton className="h-4 w-28 mb-6" />
+      <div className="lg:hidden mb-6 flex items-center gap-5 border-b border-border pb-2.5 overflow-hidden">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-4 w-16 shrink-0" />
+        ))}
+      </div>
       <header className="mb-8 border-b border-border pb-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3 flex-1">
@@ -236,7 +239,12 @@ export function SettingsSkeleton() {
     <DashboardPageShell label="Loading settings">
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <Skeleton className="h-7 w-32 sm:h-8 mx-auto sm:mx-0" />
-        {Array.from({ length: 5 }).map((_, i) => (
+        <div className="mb-6 sm:mb-8 flex items-center gap-5 border-b border-border pb-2.5 overflow-hidden">
+          <Skeleton className="h-4 w-36 shrink-0" />
+          <Skeleton className="h-4 w-32 shrink-0" />
+          <Skeleton className="h-4 w-24 shrink-0" />
+        </div>
+        {Array.from({ length: 3 }).map((_, i) => (
           <div
             key={i}
             className="border border-border bg-bg-secondary p-6 space-y-4"
@@ -254,11 +262,10 @@ export function SettingsSkeleton() {
 export function ProjectDetailSkeleton() {
   return (
     <DashboardPageShell label="Loading project">
-      <Skeleton className="h-4 w-28 mb-6" />
-      <header className="mb-8 space-y-5">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+      <header className="mb-6 space-y-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
           <div className="flex-1 space-y-3">
-            <Skeleton className="h-9 w-full max-w-lg" />
+            <Skeleton className="h-8 w-full max-w-lg sm:h-9" />
             <Skeleton className="h-5 w-48" />
             <Skeleton className="h-4 w-64" />
           </div>
@@ -268,12 +275,26 @@ export function ProjectDetailSkeleton() {
             ))}
           </div>
         </div>
-        <Skeleton className="h-12 w-full border border-border" />
+        <div className="mt-6 border-b border-border pb-4 flex justify-start">
+          <Skeleton className="h-10 w-full max-w-md" />
+        </div>
       </header>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-[2px]">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="aspect-[3/2]" />
-        ))}
+      <div className="space-y-6">
+        <div className="border border-border bg-bg-secondary p-4 sm:p-5 space-y-3">
+          <Skeleton className="h-3 w-28" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        </div>
+        <div className="border-b border-border pb-4 flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-10 w-full sm:w-72" />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-[2px]">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="aspect-[3/2]" />
+          ))}
+        </div>
       </div>
     </DashboardPageShell>
   );

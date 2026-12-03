@@ -43,6 +43,9 @@ test.describe("Mobile App Shell, Touch Ergonomics & Flush Alignment (390x844)", 
     await page.goto("/dashboard");
     const bottomNav = page.locator('nav[aria-label="Mobile bottom navigation"]');
     await expect(bottomNav).toBeVisible();
+    await expect(
+      bottomNav.locator('a[aria-current="page"]')
+    ).toHaveAttribute("href", "/dashboard");
 
     const innerGrid = bottomNav.locator("> div").first();
     const gridBox = await innerGrid.boundingBox();
@@ -82,6 +85,9 @@ test.describe("Mobile App Shell, Touch Ergonomics & Flush Alignment (390x844)", 
     // SalesSectionNav is visible and horizontally scrollable without overflowing document
     await page.goto("/dashboard/quotations");
     await page.waitForLoadState("networkidle");
+    await expect(
+      bottomNav.locator('a[aria-current="page"]')
+    ).toHaveAttribute("href", "/dashboard/quotations");
     const salesNav = page.locator('nav[aria-label="Finance and sales section"]');
     await expect(salesNav).toBeVisible();
     const widths = await page.evaluate(() => ({

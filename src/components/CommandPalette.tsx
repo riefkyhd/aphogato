@@ -24,6 +24,7 @@ import {
 } from "@/components/layout/RouteHeaderContext";
 import { FEATURES } from "@/lib/features";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { cn } from "@/lib/utils";
 import type { SearchResult } from "@/app/api/search/route";
 
@@ -112,6 +113,7 @@ export function CommandPalette() {
   const [highlightIndex, setHighlightIndex] = useState(0);
   const [mounted, setMounted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -133,15 +135,14 @@ export function CommandPalette() {
     abortRef.current?.abort();
   }, []);
 
+  useFocusTrap(panelRef, open && mounted, closePalette);
+
   // Global keybinding (Cmd/Ctrl+K) + custom trigger event from Topbar / MobileTopBar.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((v) => !v);
-      }
-      if (e.key === "Escape" && open) {
-        closePalette();
       }
     }
     function onOpenEvent() {
@@ -153,7 +154,7 @@ export function CommandPalette() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
     };
-  }, [open, closePalette]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -267,7 +268,13 @@ export function CommandPalette() {
         onClick={closePalette}
         tabIndex={-1}
       />
-      <div className="relative w-full max-w-lg border border-border bg-bg-elevated shadow-xl overflow-hidden">
+      <div
+        ref={panelRef}
+        className="relative w-full max-w-lg border border-border bg-bg-elevated shadow-xl overflow-hidden"
+      >
+        <h2 id="command-palette-title" className="sr-only">
+          Search and commands
+        </h2>
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
           <Search className="h-4 w-4 text-text-muted" aria-hidden />
           <label htmlFor="command-palette-input" className="sr-only">

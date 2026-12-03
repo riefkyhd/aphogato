@@ -272,7 +272,7 @@ export function ProjectDealSection({
                     visible={showAmounts}
                   />
                 </span>
-                {isForeign ? (
+                {isForeign && showAmounts ? (
                   <span className="text-[11px] text-text-muted tabular-nums block">
                     ≈ {formatMoney(totalQuotedIdr, "IDR")}
                   </span>
@@ -294,7 +294,7 @@ export function ProjectDealSection({
                     visible={showAmounts}
                   />
                 </span>
-                {isForeign ? (
+                {isForeign && showAmounts ? (
                   <span className="text-[11px] text-text-muted tabular-nums block">
                     ≈ {formatMoney(currentPaidForeign, currency)}
                   </span>
@@ -324,7 +324,7 @@ export function ProjectDealSection({
                     visible={showAmounts}
                   />
                 </span>
-                {isForeign ? (
+                {isForeign && showAmounts ? (
                   <span className="text-[11px] text-text-muted tabular-nums block">
                     ≈ {formatMoney(balanceRemainingIdr, "IDR")}
                   </span>

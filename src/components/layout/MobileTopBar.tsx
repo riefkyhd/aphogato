@@ -39,7 +39,7 @@ export function MobileTopBar() {
           <Link
             href="/dashboard"
             aria-label="Aphogato Home"
-            className="inline-flex h-11 w-10 shrink-0 items-center justify-center"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center"
           >
             <Logo size="sm" priority />
           </Link>

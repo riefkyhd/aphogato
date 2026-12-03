@@ -3,11 +3,12 @@
 import { ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { NavItemIcon } from "@/components/layout/NavIcons";
 import { PrivacyFinanceLink } from "@/components/privacy/PrivacyFinanceLink";
 import { SignOutButton } from "@/components/SignOutButton";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { navIsActive } from "@/lib/nav";
 import { getMobileMoreItems } from "@/lib/navConfig";
 import { cn } from "@/lib/utils";
@@ -21,22 +22,15 @@ export function MobileMoreSheet({
 }) {
   const pathname = usePathname();
   const items = getMobileMoreItems();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(open);
+  useFocusTrap(panelRef, open, onClose);
 
   // Auto-close whenever navigation completes
   useEffect(() => {
     onClose();
   }, [pathname, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -56,7 +50,10 @@ export function MobileMoreSheet({
       />
 
       {/* Drawer Panel */}
-      <div className="relative z-10 w-full border-t border-border bg-bg-elevated shadow-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+      <div
+        ref={panelRef}
+        className="relative z-10 w-full max-h-[90dvh] overflow-y-auto border-t border-border bg-bg-elevated shadow-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+      >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-bg-secondary">
           <h2
             id="mobile-more-sheet-title"
@@ -68,7 +65,7 @@ export function MobileMoreSheet({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="inline-flex h-10 w-10 items-center justify-center text-text-muted hover:text-text-primary transition-colors -mr-2"
+            className="inline-flex h-11 w-11 items-center justify-center text-text-muted hover:text-text-primary transition-colors -mr-2"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>

@@ -1408,6 +1408,20 @@ export function QuotationClient({
         open={Boolean(launchTarget)}
         quote={launchTarget}
         onClose={() => setLaunchTarget(null)}
+        onLaunched={(projectId) => {
+          const launchedId = launchTarget?.id;
+          if (launchedId) {
+            setSavedQuotations((prev) =>
+              prev.map((q) =>
+                q.id === launchedId
+                  ? { ...q, project_id: projectId, status: "accepted" }
+                  : q
+              )
+            );
+          }
+          startRouteProgress();
+          router.push(`/dashboard/${projectId}`);
+        }}
       />
       </div>
 
