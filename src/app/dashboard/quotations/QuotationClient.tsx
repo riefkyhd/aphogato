@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, FileDown, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, FileDown, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,9 +12,12 @@ import { startRouteProgress } from "@/components/layout/RouteHeaderContext";
 import { PrivacyLockedOverlay } from "@/components/privacy/PrivacyLockedOverlay";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
+import {
+  EventFormModal,
+  type EventFormPrefill,
+} from "@/components/calendar/EventFormModal";
 import { ClientEventTools } from "@/components/quotations/ClientEventTools";
 import { ClientNameInput } from "@/components/clients/ClientNameInput";
-import { buildCalendarPrefillUrl } from "@/lib/quotations/calendarPrefill";
 import { QuotationArchive } from "@/components/quotations/QuotationArchive";
 import { QuotationConfirmDialog } from "@/components/quotations/QuotationConfirmDialog";
 import { LaunchProjectDialog } from "@/components/quotations/LaunchProjectDialog";
@@ -61,7 +64,7 @@ import type {
   QuotationDraft,
   QuotationLineItem,
 } from "@/lib/quotations/types";
-import type { PriceListItem } from "@/lib/types";
+import type { CalendarEvent, PriceListItem } from "@/lib/types";
 
 function hasDraftContent(draft: QuotationDraft): boolean {
   return Boolean(
@@ -122,6 +125,12 @@ export function QuotationClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedQuotation | null>(null);
   const [launchTarget, setLaunchTarget] = useState<SavedQuotation | null>(null);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [savingCalendarEvent, setSavingCalendarEvent] = useState(false);
+  const [addedCalendarEvent, setAddedCalendarEvent] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [discardAction, setDiscardAction] = useState<
     | { type: "new" }
     | { type: "load"; item: SavedQuotation }
@@ -186,6 +195,7 @@ export function QuotationClient({
       setRevisionParentId(item.parent_id);
       setDraftRevision(item.revision);
       setDraft(savedQuotationToDraft(item));
+      setAddedCalendarEvent(null);
       if (opts?.syncUrl !== false) {
         syncQuoteUrl(item.id);
       }
@@ -201,6 +211,7 @@ export function QuotationClient({
       setSavedId(null);
       setRevisionParentId(null);
       setDraftRevision(0);
+      setAddedCalendarEvent(null);
       const blank = createBlankQuotation(peekNextBaseQuoteNumber(sourceList));
       setDraft({
         ...blank,
@@ -217,6 +228,7 @@ export function QuotationClient({
     setRevisionParentId(null);
     setDraftRevision(0);
     setDraft(createBlankQuotation(peekNextBaseQuoteNumber(savedQuotations)));
+    setAddedCalendarEvent(null);
     syncQuoteUrl(null);
   }, [savedQuotations, syncQuoteUrl]);
 
@@ -646,6 +658,106 @@ export function QuotationClient({
       setExporting(false);
     }
   }, [draft]);
+
+  const canAddToCalendar = Boolean(
+    draft.projectTitle.trim() && draft.eventDate.trim()
+  );
+
+  const calendarPrefill: EventFormPrefill = useMemo(() => {
+    const duration = draft.eventDuration.trim();
+    const noteParts = [
+      draft.notes.trim(),
+      duration ? `Duration: ${duration}` : "",
+    ].filter(Boolean);
+    return {
+      title: draft.projectTitle.trim(),
+      clientName: draft.clientName.trim(),
+      shootDate: draft.eventDate.trim(),
+      location: draft.eventLocation.trim(),
+      notes: noteParts.join("\n"),
+      services: draft.services,
+      projectId: draft.projectId ?? null,
+    };
+  }, [
+    draft.projectTitle,
+    draft.clientName,
+    draft.eventDate,
+    draft.eventLocation,
+    draft.notes,
+    draft.eventDuration,
+    draft.services,
+    draft.projectId,
+  ]);
+
+  const handleSaveCalendarEvent = useCallback(
+    async (payload: Record<string, unknown>) => {
+      const { income_amount: incomeRaw, ...eventPayload } = payload;
+      const rawIncome = typeof incomeRaw === "string" ? incomeRaw.trim() : "";
+      const parsedIncome = rawIncome ? parseMoneyInput(rawIncome) : null;
+      if (rawIncome && parsedIncome === null) {
+        toast.error("Invalid income amount");
+        return;
+      }
+
+      setSavingCalendarEvent(true);
+      try {
+        const res = await fetch("/api/calendar/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(eventPayload),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          toast.error(json.error ?? "Failed to add to calendar");
+          return;
+        }
+        const created = json as CalendarEvent;
+
+        let incomeFailed = false;
+        if (parsedIncome !== null) {
+          const incomeRes = await fetch("/api/finance/income", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              event_id: created.id,
+              amount: parsedIncome,
+              entry_date: created.shoot_date,
+              client_name: created.client_name,
+            }),
+          });
+          if (!incomeRes.ok) {
+            incomeFailed = true;
+          }
+        }
+
+        setCalendarModalOpen(false);
+        setAddedCalendarEvent({ id: created.id, title: created.title });
+
+        if (incomeFailed) {
+          toast.warning("Event added to calendar, but income entry failed");
+        } else {
+          toast.success("Added to calendar", {
+            action: {
+              label: "View",
+              onClick: () => {
+                startRouteProgress();
+                router.push(
+                  `/dashboard/calendar?event=${encodeURIComponent(created.id)}`
+                );
+              },
+            },
+          });
+        }
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to add to calendar"
+        );
+      } finally {
+        setSavingCalendarEvent(false);
+      }
+    },
+    [router]
+  );
 
   const activePrices = priceListItems.filter((i) => i.active);
   const canSave = savedId === null;
@@ -1083,18 +1195,36 @@ export function QuotationClient({
               </div>
             </div>
             {FEATURES.calendar ? (
-              <div className="mt-4">
-                {buildCalendarPrefillUrl(draft) ? (
-                  <Link
-                    href={buildCalendarPrefillUrl(draft)!}
-                    className="text-[12px] uppercase tracking-label text-text-secondary hover:text-text-primary underline underline-offset-2 transition-colors"
-                  >
-                    Add to calendar
-                  </Link>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                {canAddToCalendar ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setCalendarModalOpen(true)}
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5 mr-1.5" aria-hidden />
+                      {addedCalendarEvent
+                        ? "Add another to calendar"
+                        : "Add to calendar"}
+                    </Button>
+                    {addedCalendarEvent ? (
+                      <Link
+                        href={`/dashboard/calendar?event=${encodeURIComponent(
+                          addedCalendarEvent.id
+                        )}`}
+                        className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-label text-status-delivered hover:underline underline-offset-2 transition-colors"
+                      >
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>Added · View in schedule</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden />
+                      </Link>
+                    ) : null}
+                  </>
                 ) : (
                   <p className="text-[12px] text-text-muted leading-relaxed">
-                    Add event name and date to open the calendar with details
-                    prefilled.
+                    Add event name and date to add this shoot to your calendar.
                   </p>
                 )}
               </div>
@@ -1422,6 +1552,14 @@ export function QuotationClient({
           startRouteProgress();
           router.push(`/dashboard/${projectId}`);
         }}
+      />
+      <EventFormModal
+        open={calendarModalOpen}
+        projects={[]}
+        prefill={calendarPrefill}
+        saving={savingCalendarEvent}
+        onSave={(payload) => void handleSaveCalendarEvent(payload)}
+        onClose={() => !savingCalendarEvent && setCalendarModalOpen(false)}
       />
       </div>
 

@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { FormActions } from "@/components/ui/FormActions";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import type { CalendarEvent, EventStatus, ShootType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,8 @@ export type EventFormPrefill = {
   shootDate?: string;
   location?: string;
   notes?: string;
+  services?: string[];
+  projectId?: string | null;
 };
 
 export function EventFormModal({
@@ -73,6 +76,8 @@ export function EventFormModal({
   const [projectId, setProjectId] = useState("");
   const [incomeAmount, setIncomeAmount] = useState("");
 
+  useBodyScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
     if (event) {
@@ -93,7 +98,11 @@ export function EventFormModal({
       setTitle(prefill.title ?? "");
       setClientName(prefill.clientName ?? "");
       setShootType("other");
-      setServices(["photography"]);
+      setServices(
+        prefill.services && prefill.services.length > 0
+          ? prefill.services
+          : ["photography"]
+      );
       setPaymentStatus("unpaid");
       setLocation(prefill.location ?? "");
       setShootDate(
@@ -106,7 +115,7 @@ export function EventFormModal({
       setShootEndTime("11:00");
       setStatus("scheduled");
       setNotes(prefill.notes ?? "");
-      setProjectId("");
+      setProjectId(prefill.projectId ?? "");
       setIncomeAmount("");
     } else {
       setTitle("");
@@ -324,22 +333,24 @@ export function EventFormModal({
               onChange={(e) => setLocation(e.target.value)}
             />
           </div>
-          <div>
-            <Label htmlFor="ev-project">Project</Label>
-            <select
-              id="ev-project"
-              className={selectClass}
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              <option value="">(No project)</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {projects.length > 0 ? (
+            <div>
+              <Label htmlFor="ev-project">Project</Label>
+              <select
+                id="ev-project"
+                className={selectClass}
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+              >
+                <option value="">(No project)</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="ev-income">Client income (IDR)</Label>
