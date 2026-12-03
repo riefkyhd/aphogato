@@ -15,6 +15,8 @@ export function useFocusTrap(
   onEscape?: () => void
 ) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
 
   useEffect(() => {
     if (!active) return;
@@ -37,7 +39,7 @@ export function useFocusTrap(
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        onEscape?.();
+        onEscapeRef.current?.();
         return;
       }
       if (e.key !== "Tab") return;
@@ -67,5 +69,5 @@ export function useFocusTrap(
         prev.focus();
       }
     };
-  }, [active, containerRef, onEscape]);
+  }, [active, containerRef]);
 }

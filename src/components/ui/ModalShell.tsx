@@ -39,7 +39,7 @@ export function ModalShell({
   }, []);
 
   useBodyScrollLock(open);
-  useFocusTrap(panelRef, open, onClose);
+  useFocusTrap(panelRef, open && mounted, onClose);
 
   if (!open || !mounted) return null;
 

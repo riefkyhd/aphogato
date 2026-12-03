@@ -123,6 +123,25 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
       .filter({ hasText: /unlock finance/i });
     await expect(pinModal).toBeVisible();
 
+    const pinInput = pinModal.locator("#privacy-pin-input");
+    await expect(pinInput).toBeFocused();
+    await mobilePage.evaluate(() => {
+      const input = document.getElementById("privacy-pin-input");
+      (window as unknown as { __pinBlurCount?: number }).__pinBlurCount = 0;
+      input?.addEventListener("blur", () => {
+        (window as unknown as { __pinBlurCount?: number }).__pinBlurCount =
+          ((window as unknown as { __pinBlurCount?: number }).__pinBlurCount ?? 0) + 1;
+      });
+    });
+
+    await pinInput.pressSequentially("1234", { delay: 40 });
+    await expect(pinInput).toHaveValue("1234");
+    await expect(pinInput).toBeFocused();
+    const blurCount = await mobilePage.evaluate(
+      () => (window as unknown as { __pinBlurCount?: number }).__pinBlurCount ?? 0
+    );
+    expect(blurCount).toBe(0);
+
     mobileGuard.assertClean();
     mobileGuard.dispose();
     await mobileCtx.close();

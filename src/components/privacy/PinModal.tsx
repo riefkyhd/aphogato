@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormActions } from "@/components/ui/FormActions";
 import { Input } from "@/components/ui/Input";
@@ -29,6 +29,10 @@ export function PinModal({
   const [pin, setPin] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const handleClose = useCallback(() => {
+    if (!loading) onClose();
+  }, [loading, onClose]);
+
   useEffect(() => {
     if (!open) {
       setPin("");
@@ -40,7 +44,7 @@ export function PinModal({
   return (
     <ModalShell
       open={open}
-      onClose={() => !loading && onClose()}
+      onClose={handleClose}
       titleId="pin-modal-title"
       zClassName="z-[36]"
       overlayClassName={WORKSPACE_LOCK_OVERLAY_CLASS}
@@ -74,7 +78,7 @@ export function PinModal({
             value={pin}
             disabled={loading}
             placeholder="••••"
-            className="tracking-[0.3em] text-center"
+            className="tracking-[0.3em] text-center text-[16px] sm:text-[14px]"
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
           />
         </div>
