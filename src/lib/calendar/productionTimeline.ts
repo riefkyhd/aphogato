@@ -75,13 +75,15 @@ export function mapStageToEventStatus(stage: ProductionStage): EventStatus {
   }
 }
 
+const JAKARTA_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function getJakartaTodayIso(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return JAKARTA_DATE_FORMATTER.format(now);
 }
 
 /**

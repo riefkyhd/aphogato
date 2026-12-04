@@ -10,7 +10,7 @@ export async function loadGridProjects(): Promise<ProjectCardData[]> {
 
   const { data: projects, error } = await supabase
     .from("projects")
-    .select("*")
+    .select("id, name, client_name, status, services, payment_status, cover_photo_id, created_at")
     .order("created_at", { ascending: false });
   if (error || !projects) return [];
 

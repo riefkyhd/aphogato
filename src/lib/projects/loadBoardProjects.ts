@@ -9,7 +9,7 @@ export async function loadBoardProjects(
 ): Promise<BoardProject[]> {
   const { data: projects, error } = await supabase
     .from("projects")
-    .select("*")
+    .select("id, name, client_name, status, created_at")
     .order("created_at", { ascending: false });
 
   if (error || !projects?.length) return [];

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import { format, isSameMonth, isToday, parseISO } from "date-fns";
 import { CalendarPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,7 @@ function ListColumnHeader() {
   );
 }
 
-export function CalendarListView({
+export const CalendarListView = memo(function CalendarListView({
   events,
   currentMonth,
   onEventClick,
@@ -43,24 +44,31 @@ export function CalendarListView({
   onEventClick: (event: CalendarEvent) => void;
   onCreateEvent?: () => void;
 }) {
-  const visibleEvents = currentMonth
-    ? events
-        .filter((ev) => {
-          try {
-            const parsed = parseISO(ev.shoot_date);
-            return !Number.isNaN(parsed.getTime()) && isSameMonth(parsed, currentMonth);
-          } catch {
-            return false;
-          }
-        })
-        .sort((a, b) => {
-          const dateCmp = a.shoot_date.localeCompare(b.shoot_date);
-          if (dateCmp !== 0) return dateCmp;
-          return (a.shoot_time ?? "").localeCompare(b.shoot_time ?? "");
-        })
-    : events;
+  const visibleEvents = useMemo(
+    () =>
+      currentMonth
+        ? events
+            .filter((ev) => {
+              try {
+                const parsed = parseISO(ev.shoot_date);
+                return (
+                  !Number.isNaN(parsed.getTime()) &&
+                  isSameMonth(parsed, currentMonth)
+                );
+              } catch {
+                return false;
+              }
+            })
+            .sort((a, b) => {
+              const dateCmp = a.shoot_date.localeCompare(b.shoot_date);
+              if (dateCmp !== 0) return dateCmp;
+              return (a.shoot_time ?? "").localeCompare(b.shoot_time ?? "");
+            })
+        : events,
+    [events, currentMonth]
+  );
 
-  const groups = groupByMonth(visibleEvents);
+  const groups = useMemo(() => groupByMonth(visibleEvents), [visibleEvents]);
 
   if (visibleEvents.length === 0) {
     return (
@@ -164,4 +172,4 @@ export function CalendarListView({
       ))}
     </div>
   );
-}
+});

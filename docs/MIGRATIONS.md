@@ -47,6 +47,7 @@ filename-sort order. To keep ordering unambiguous:
 | 0031 | `0031_service_tags_and_payment_status.sql` | Modular service tags (photography, videography) & 1-click payment status tracking |
 | 0032 | `0032_event_production_timeline.sql` | Production timeline stage, per-service completion progress, and stage aging timestamp on events |
 | 0033 | `0033_backfill_past_events_delivered.sql` | Mark historical past shoots prior to Dec 4, 2026 as delivered except November HYROX SG |
+| 0034 | `0034_perf_composite_indexes.sql` | Composite indexes on `photos (project_id, created_at desc)` and `events (project_id, shoot_date)` |
 
 ## Note on the `0026_photo_perceptual_hash.sql` rename
 

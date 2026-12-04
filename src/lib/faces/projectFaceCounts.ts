@@ -1,12 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildFaceSearchStatus } from "@/lib/faces/status";
 import type { FaceSearchStatus } from "@/lib/faces/types";
+import { FEATURES } from "@/lib/features";
 
 export async function getProjectFaceSearchStatus(
   supabase: SupabaseClient,
   projectId: string,
   enabled: boolean
 ): Promise<FaceSearchStatus> {
+  if (!enabled || !FEATURES.faceSearch) {
+    return buildFaceSearchStatus({
+      enabled: false,
+      totalPhotos: 0,
+      indexedPhotos: 0,
+      faceCount: 0,
+    });
+  }
+
   const [
     { count: totalPhotos, error: photosError },
     { count: indexedPhotos, error: indexedError },

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { format, parseISO } from "date-fns";
@@ -24,7 +25,7 @@ function formatShortDate(iso: string): string {
   }
 }
 
-export function ProductionTicketCard({
+export const ProductionTicketCard = memo(function ProductionTicketCard({
   event,
   stage,
   enableDrag,
@@ -278,4 +279,4 @@ export function ProductionTicketCard({
       </div>
     </article>
   );
-}
+});

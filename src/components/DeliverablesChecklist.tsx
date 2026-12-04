@@ -14,14 +14,16 @@ import { cn } from "@/lib/utils";
 export function DeliverablesChecklist({
   projectId,
   eventId,
+  initialItems,
   compact = false,
 }: {
   projectId?: string;
   eventId?: string;
+  initialItems?: DeliverableItem[];
   compact?: boolean;
 }) {
-  const [items, setItems] = useState<DeliverableItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<DeliverableItem[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(initialItems === undefined);
   const [newTitle, setNewTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const undoableDelete = useUndoableDelete();
@@ -48,8 +50,13 @@ export function DeliverablesChecklist({
   }, [queryKey]);
 
   useEffect(() => {
+    if (initialItems !== undefined) {
+      setItems(initialItems);
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [initialItems, load]);
 
   async function addItem(e: React.FormEvent) {
     e.preventDefault();

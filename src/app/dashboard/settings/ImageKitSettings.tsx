@@ -12,10 +12,21 @@ type ImageKitSettingsResponse = {
   error?: string;
 };
 
-export function ImageKitSettings() {
-  const [loading, setLoading] = useState(true);
-  const [configured, setConfigured] = useState(isImageKitConfiguredPublic());
-  const [urlEndpoint, setUrlEndpoint] = useState<string | null>(null);
+export function ImageKitSettings({
+  initialConfigured,
+  initialUrlEndpoint,
+}: {
+  initialConfigured?: boolean;
+  initialUrlEndpoint?: string | null;
+} = {}) {
+  const hydrated = initialConfigured !== undefined;
+  const [loading, setLoading] = useState(!hydrated);
+  const [configured, setConfigured] = useState(
+    initialConfigured ?? isImageKitConfiguredPublic()
+  );
+  const [urlEndpoint, setUrlEndpoint] = useState<string | null>(
+    initialUrlEndpoint ?? null
+  );
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -39,8 +50,9 @@ export function ImageKitSettings() {
   }, []);
 
   useEffect(() => {
+    if (hydrated) return;
     void load();
-  }, [load]);
+  }, [hydrated, load]);
 
   if (!FEATURES.imagekitStorage) return null;
 

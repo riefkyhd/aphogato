@@ -4,18 +4,14 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
   useState,
   type ReactNode,
 } from "react";
 
-type MediaLoadStatusContextValue = {
-  reportFailure: () => void;
-  failedCount: number;
-};
-
-const MediaLoadStatusContext =
-  createContext<MediaLoadStatusContextValue | null>(null);
+const MediaLoadReportContext = createContext<(() => void) | undefined>(
+  undefined
+);
+const MediaLoadCountContext = createContext<number>(0);
 
 export function MediaLoadStatusProvider({ children }: { children: ReactNode }) {
   const [failedCount, setFailedCount] = useState(0);
@@ -24,22 +20,19 @@ export function MediaLoadStatusProvider({ children }: { children: ReactNode }) {
     setFailedCount((count) => count + 1);
   }, []);
 
-  const value = useMemo(
-    () => ({ reportFailure, failedCount }),
-    [reportFailure, failedCount]
-  );
-
   return (
-    <MediaLoadStatusContext.Provider value={value}>
-      {children}
-    </MediaLoadStatusContext.Provider>
+    <MediaLoadReportContext.Provider value={reportFailure}>
+      <MediaLoadCountContext.Provider value={failedCount}>
+        {children}
+      </MediaLoadCountContext.Provider>
+    </MediaLoadReportContext.Provider>
   );
 }
 
 export function useReportMediaLoadFailure(): (() => void) | undefined {
-  return useContext(MediaLoadStatusContext)?.reportFailure;
+  return useContext(MediaLoadReportContext);
 }
 
 export function useMediaLoadFailedCount(): number {
-  return useContext(MediaLoadStatusContext)?.failedCount ?? 0;
+  return useContext(MediaLoadCountContext);
 }

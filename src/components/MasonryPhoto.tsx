@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { MediaUnavailableCell } from "@/components/media/MediaUnavailable";
 import { useReportMediaLoadFailure } from "@/components/media/MediaLoadStatus";
 import { MEDIA_UNAVAILABLE_CELL_LABEL } from "@/lib/cloudinary/accountStatus";
@@ -23,7 +23,7 @@ type MasonryPhotoProps = {
 };
 
 /** Full-width image at natural aspect ratio for masonry columns. */
-export function MasonryPhoto({
+export const MasonryPhoto = memo(function MasonryPhoto({
   src,
   alt,
   className,
@@ -96,4 +96,4 @@ export function MasonryPhoto({
       onError={handleError}
     />
   );
-}
+});

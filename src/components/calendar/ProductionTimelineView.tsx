@@ -12,7 +12,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { CalendarDays, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ProductionTicketCard } from "@/components/calendar/ProductionTicketCard";
 import { Button } from "@/components/ui/Button";
 import {
@@ -25,7 +25,7 @@ import {
 import type { CalendarEvent, ProductionStage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function DroppableStageColumn({
+const DroppableStageColumn = memo(function DroppableStageColumn({
   stage,
   label,
   hint,
@@ -105,7 +105,7 @@ function DroppableStageColumn({
       </ul>
     </section>
   );
-}
+});
 
 const FILTER_OPTIONS: ReadonlyArray<{
   id: string;
@@ -146,6 +146,7 @@ export function ProductionTimelineView({
   const [pendingOnly, setPendingOnly] = useState(false);
   const [hideOldDelivered, setHideOldDelivered] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [mobileStage, setMobileStage] = useState<ProductionStage>("editing");
   const [isDesktop, setIsDesktop] = useState(false);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -171,9 +172,9 @@ export function ProductionTimelineView({
         serviceFilter,
         pendingOnly,
         hideOldDelivered,
-        query,
+        query: deferredQuery,
       }),
-    [events, serviceFilter, pendingOnly, hideOldDelivered, query]
+    [events, serviceFilter, pendingOnly, hideOldDelivered, deferredQuery]
   );
 
   const grouped = useMemo(
@@ -309,7 +310,8 @@ export function ProductionTimelineView({
       </div>
 
       {/* Mobile Stage Tabs + Stacked Cards (< 768px, NO dnd-kit listeners) */}
-      <div className="md:hidden space-y-3">
+      {!isDesktop ? (
+        <div className="md:hidden space-y-3">
         <div
           role="tablist"
           aria-label="Production stages"
@@ -367,7 +369,8 @@ export function ProductionTimelineView({
             ))}
           </ul>
         )}
-      </div>
+        </div>
+      ) : null}
 
       {/* Desktop 5-Column Kanban Board (>= 768px) */}
       <div className="hidden md:block">

@@ -8,6 +8,28 @@ let tokenExpiresAt = 0;
 let tokenRefreshPromise: Promise<string> | null = null;
 let cachedAuthError: { message: string; expiresAt: number } | null = null;
 
+const MAX_META_CACHE_ENTRIES = 500;
+const META_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const fileMetaCache = new Map<
+  string,
+  { item: DriveFileItem | null; expiresAt: number }
+>();
+const fileMetaInflight = new Map<string, Promise<DriveFileItem | null>>();
+
+function setBoundedMetaCache(fileId: string, item: DriveFileItem | null) {
+  if (!fileMetaCache.has(fileId) && fileMetaCache.size >= MAX_META_CACHE_ENTRIES) {
+    const oldestKey = fileMetaCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      fileMetaCache.delete(oldestKey);
+    }
+  }
+  fileMetaCache.set(fileId, {
+    item,
+    expiresAt: Date.now() + META_CACHE_TTL_MS,
+  });
+}
+
 /** Thrown when Google Drive OAuth credentials are missing, disconnected, or expired. */
 export class GDriveAuthError extends Error {
   constructor(message: string) {
@@ -20,6 +42,7 @@ export function clearGDriveTokenCache(): void {
   cachedToken = null;
   tokenExpiresAt = 0;
   cachedAuthError = null;
+  fileMetaCache.clear();
 }
 
 const OAUTH_NOT_CONFIGURED_MESSAGE =
@@ -27,6 +50,10 @@ const OAUTH_NOT_CONFIGURED_MESSAGE =
 
 function getGoogleClientCredentials() {
   if (!isGoogleOAuthConfigured()) {
+    cachedAuthError = {
+      message: OAUTH_NOT_CONFIGURED_MESSAGE,
+      expiresAt: Date.now() + 30_000,
+    };
     throw new GDriveAuthError(OAUTH_NOT_CONFIGURED_MESSAGE);
   }
   return {
@@ -56,6 +83,8 @@ export async function getGDriveAccessToken(): Promise<string> {
 
   tokenRefreshPromise = (async () => {
     try {
+      const { clientId, clientSecret } = getGoogleClientCredentials();
+
       const refreshToken = await getGoogleRefreshToken();
       if (!refreshToken) {
         const message =
@@ -64,7 +93,6 @@ export async function getGDriveAccessToken(): Promise<string> {
         throw new GDriveAuthError(message);
       }
 
-      const { clientId, clientSecret } = getGoogleClientCredentials();
       const res = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -190,31 +218,62 @@ export async function listDriveFolderFiles(
   return items;
 }
 
-/** Get metadata of a single Google Drive file. */
+/** Get metadata of a single Google Drive file with bounded short-TTL cache & dedup. */
 export async function getDriveFileMeta(
   fileId: string
 ): Promise<DriveFileItem | null> {
-  const token = await getGDriveAccessToken();
-  const params = new URLSearchParams({
-    fields: "id, name, mimeType, size, thumbnailLink, imageMediaMetadata",
-    supportsAllDrives: "true",
-  });
-
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${params.toString()}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    }
-  );
-
-  if (!res.ok) {
-    if (res.status === 404) return null;
-    const text = await res.text();
-    throw new Error(`Failed to fetch Google Drive file info (${res.status}): ${text}`);
+  const cached = fileMetaCache.get(fileId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.item;
   }
 
-  return (await res.json()) as DriveFileItem;
+  const inflight = fileMetaInflight.get(fileId);
+  if (inflight) {
+    return inflight;
+  }
+
+  const promise = (async () => {
+    try {
+      const token = await getGDriveAccessToken();
+      const params = new URLSearchParams({
+        fields: "id, name, mimeType, size, thumbnailLink, imageMediaMetadata",
+        supportsAllDrives: "true",
+      });
+
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }
+      );
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          setBoundedMetaCache(fileId, null);
+          return null;
+        }
+        if (res.status === 401) {
+          cachedToken = null;
+          tokenExpiresAt = 0;
+          throw new GDriveAuthError(
+            "Google Drive session unauthorized. Reconnect in Settings if this persists."
+          );
+        }
+        const text = await res.text();
+        throw new Error(`Failed to fetch Google Drive file info (${res.status}): ${text}`);
+      }
+
+      const item = (await res.json()) as DriveFileItem;
+      setBoundedMetaCache(fileId, item);
+      return item;
+    } finally {
+      fileMetaInflight.delete(fileId);
+    }
+  })();
+
+  fileMetaInflight.set(fileId, promise);
+  return promise;
 }
 
 /** Initiates a Google Drive Resumable Upload session for browser direct uploading. */
@@ -265,6 +324,7 @@ export async function createDriveResumableUploadSession(
 
 /** Soft-deletes / trashes a file in Google Drive. */
 export async function deleteDriveFile(fileId: string): Promise<void> {
+  fileMetaCache.delete(fileId);
   const token = await getGDriveAccessToken();
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,

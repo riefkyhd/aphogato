@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import { MaskedMoney } from "@/components/privacy/MaskedMoney";
 import {
   EXPENSE_CATEGORIES,
@@ -14,7 +15,7 @@ const MONTH_LABELS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-export function FinanceCharts({
+export const FinanceCharts = memo(function FinanceCharts({
   summary,
   breakdown,
   showAmounts,
@@ -23,19 +24,27 @@ export function FinanceCharts({
   breakdown: FinanceBreakdown;
   showAmounts: boolean;
 }) {
-  const maxMonthValue = Math.max(
-    ...summary.months.flatMap((month) => [month.income, month.expenses]),
-    1
+  const maxMonthValue = useMemo(
+    () =>
+      Math.max(
+        ...summary.months.flatMap((month) => [month.income, month.expenses]),
+        1
+      ),
+    [summary.months]
   );
 
-  const categoryRows = EXPENSE_CATEGORIES.map((category) => ({
-    category,
-    amount: breakdown.byCategory[category] ?? 0,
-  }))
-    .filter((row) => row.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
-
-  const maxCategory = Math.max(...categoryRows.map((row) => row.amount), 1);
+  const { categoryRows, maxCategory } = useMemo(() => {
+    const rows = EXPENSE_CATEGORIES.map((category) => ({
+      category,
+      amount: breakdown.byCategory[category] ?? 0,
+    }))
+      .filter((row) => row.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+    return {
+      categoryRows: rows,
+      maxCategory: Math.max(...rows.map((row) => row.amount), 1),
+    };
+  }, [breakdown.byCategory]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
@@ -121,4 +130,4 @@ export function FinanceCharts({
       </section>
     </div>
   );
-}
+});

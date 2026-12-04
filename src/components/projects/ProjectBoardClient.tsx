@@ -29,7 +29,7 @@ function BoardStorageBanner() {
   const [accountDisabled, setAccountDisabled] = useState(false);
 
   useEffect(() => {
-    if (!FEATURES.cloudinarySettings) return;
+    if (!FEATURES.cloudinarySettings || FEATURES.photographerFirstUi) return;
     let cancelled = false;
     void (async () => {
       try {

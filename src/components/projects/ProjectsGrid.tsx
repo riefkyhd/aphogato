@@ -24,7 +24,7 @@ function ProjectsGridInner({ projects }: { projects: ProjectCardData[] }) {
   const [accountDisabled, setAccountDisabled] = useState(false);
 
   useEffect(() => {
-    if (!FEATURES.cloudinarySettings) return;
+    if (!FEATURES.cloudinarySettings || FEATURES.photographerFirstUi) return;
     const controller = new AbortController();
 
     void (async () => {

@@ -1,12 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { useOptionalUserPreferencesContext } from "@/components/preferences/UserPreferencesProvider";
 import { PhotoFilterToggle } from "@/components/PhotoFilterToggle";
 import { PhotoSortSelect } from "@/components/PhotoSortSelect";
 import { PhotoViewToggle } from "@/components/PhotoViewToggle";
 import { PhotoGridView } from "@/components/PhotoGridView";
-import { PhotoListView } from "@/components/PhotoListView";
 import {
   MediaLoadStatusProvider,
   useMediaLoadFailedCount,
@@ -26,9 +26,21 @@ import {
   writePhotoViewPreference,
   type PhotoViewMode,
 } from "@/lib/photoViewStorage";
-import { ManagePhotoLightbox } from "@/components/ManagePhotoLightbox";
 import { Button } from "@/components/ui/Button";
 import { useTouchLike } from "@/hooks/useTouchLike";
+
+const PhotoListView = dynamic(
+  () => import("@/components/PhotoListView").then((m) => m.PhotoListView),
+  { ssr: false }
+);
+
+const ManagePhotoLightbox = dynamic(
+  () =>
+    import("@/components/ManagePhotoLightbox").then(
+      (m) => m.ManagePhotoLightbox
+    ),
+  { ssr: false }
+);
 import {
   MEDIA_UNAVAILABLE_BANNER_ADMIN,
   MEDIA_UNAVAILABLE_BANNER_GALLERY,
@@ -82,14 +94,20 @@ export function PhotoGallerySection({
 }) {
   const touchLike = useTouchLike();
   const prefsCtx = useOptionalUserPreferencesContext();
+  const hasPrefsProvider = prefsCtx !== null;
+  const prefsLoaded = prefsCtx?.loaded ?? true;
+  const defaultPhotoView = prefsCtx?.preferences.defaultPhotoView;
+  const defaultPhotoSelectedFirst = prefsCtx?.preferences.defaultPhotoSelectedFirst;
+
   const [view, setView] = useState<PhotoViewMode>("grid");
+  const [hasOpenedList, setHasOpenedList] = useState(false);
   const [selectedFirst, setSelectedFirst] = useState(false);
   const [sortPreference, setSortPreference] = useState<PhotoSortPreference>(() =>
     readPhotoSortPreference(viewStorageId)
   );
 
   useEffect(() => {
-    if (prefsCtx && !prefsCtx.loaded) return;
+    if (hasPrefsProvider && !prefsLoaded) return;
     if (mode === "gallery") {
       setView("grid");
       try {
@@ -100,22 +118,29 @@ export function PhotoGallerySection({
         // ignore
       }
     } else {
-      setView(readPhotoViewPreference(viewStorageId));
+      const storedView = readPhotoViewPreference(viewStorageId);
+      setView(storedView);
+      if (storedView === "list") {
+        setHasOpenedList(true);
+      }
     }
     setSelectedFirst(readPhotoFilterPreference(viewStorageId));
     setSortPreference(readPhotoSortPreference(viewStorageId));
   }, [
     viewStorageId,
     mode,
-    prefsCtx,
-    prefsCtx?.loaded,
-    prefsCtx?.preferences.defaultPhotoView,
-    prefsCtx?.preferences.defaultPhotoSelectedFirst,
+    hasPrefsProvider,
+    prefsLoaded,
+    defaultPhotoView,
+    defaultPhotoSelectedFirst,
   ]);
 
   function handleViewChange(next: PhotoViewMode) {
     if (mode === "gallery") return;
     setView(next);
+    if (next === "list") {
+      setHasOpenedList(true);
+    }
     writePhotoViewPreference(viewStorageId, next);
   }
 
@@ -257,6 +282,7 @@ export function PhotoGallerySection({
         showListDivider={showListDivider}
         selectedCount={selectedCount}
         photoCount={photos.length}
+        hasOpenedList={hasOpenedList}
       />
     </MediaLoadStatusProvider>
   );
@@ -300,6 +326,7 @@ function PhotoGallerySectionBody({
   showListDivider,
   selectedCount,
   photoCount,
+  hasOpenedList,
 }: {
   showManageActions: boolean;
   showMobileLightbox: boolean;
@@ -338,6 +365,7 @@ function PhotoGallerySectionBody({
   showListDivider: boolean;
   selectedCount: number;
   photoCount: number;
+  hasOpenedList: boolean;
 }) {
   const failedCount = useMediaLoadFailedCount();
   const showUnavailableBanner =
@@ -441,7 +469,7 @@ function PhotoGallerySectionBody({
             onOpenZoom={onOpenZoom}
           />
         </div>
-        {!isGallery ? (
+        {!isGallery && (activeView === "list" || hasOpenedList) ? (
           <div className={listLayerClass} aria-hidden={activeView !== "list"}>
             <PhotoListView
               photos={displayPhotos}

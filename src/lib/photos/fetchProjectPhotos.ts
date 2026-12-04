@@ -4,6 +4,9 @@ import type { Photo } from "@/lib/types";
 /** PostgREST (Supabase) returns at most 1000 rows per request by default. */
 export const SUPABASE_MAX_ROWS_PER_REQUEST = 1000;
 
+const DEFAULT_PHOTO_COLUMNS =
+  "id, project_id, filename, cloudinary_url, stage, is_selected, created_at, shot_at";
+
 type FetchProjectPhotosOptions = {
   columns?: string;
   order?: { column: string; ascending?: boolean };
@@ -18,7 +21,7 @@ export async function fetchAllProjectPhotos(
   options?: FetchProjectPhotosOptions
 ): Promise<Photo[]> {
   return fetchAllProjectPhotoRows<Photo>(supabase, projectId, {
-    columns: options?.columns ?? "*",
+    columns: options?.columns ?? DEFAULT_PHOTO_COLUMNS,
     order: options?.order ?? { column: "created_at", ascending: false },
   });
 }

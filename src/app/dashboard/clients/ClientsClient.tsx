@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/Label";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ClientSocialAccountsEditor } from "@/components/clients/ClientSocialAccountsEditor";
 import { ClientSocialLinks } from "@/components/clients/ClientSocialLinks";
+import { invalidateClientNamesCache } from "@/lib/clients/clientNamesCache";
 import { parseJsonResponse } from "@/lib/clients/parseJsonResponse";
 import { normalizeClientSocialAccounts } from "@/lib/clients/socialAccounts";
 import { useConfirmAction } from "@/lib/hooks/useConfirmAction";
@@ -167,6 +168,7 @@ export function ClientsClient({
       });
       const json = await parseJsonResponse<Client & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error ?? "Failed to save client");
+      invalidateClientNamesCache();
       upsertClient(json);
       toast.success(editing ? "Client updated" : "Client added");
       resetForm();
@@ -240,6 +242,7 @@ export function ClientsClient({
         });
         const json = await parseJsonResponse<{ error?: string }>(res);
         if (!res.ok) throw new Error(json.error ?? "Failed to delete");
+        invalidateClientNamesCache();
       },
     });
   }

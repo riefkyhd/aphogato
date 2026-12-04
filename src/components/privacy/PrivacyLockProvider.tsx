@@ -1,11 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { createContext, useContext } from "react";
-import { PinModal } from "@/components/privacy/PinModal";
 import {
   usePrivacyLock,
   type PrivacyLockState,
 } from "@/hooks/usePrivacyLock";
+
+const PinModal = dynamic(
+  () => import("@/components/privacy/PinModal").then((m) => m.PinModal),
+  { ssr: false }
+);
 
 const PrivacyLockContext = createContext<PrivacyLockState | null>(null);
 
@@ -16,20 +21,22 @@ export function PrivacyLockProvider({
   children: React.ReactNode;
   initialPinEnabled?: boolean;
 }) {
-  const privacy = usePrivacyLock(initialPinEnabled);
+  const { state, modal } = usePrivacyLock(initialPinEnabled);
 
   return (
-    <PrivacyLockContext.Provider value={privacy}>
+    <PrivacyLockContext.Provider value={state}>
       {children}
-      <PinModal
-        open={privacy.pinModalOpen}
-        title={privacy.pinModalTitle}
-        description={privacy.pinModalDescription}
-        error={privacy.pinError}
-        loading={privacy.verifying}
-        onClose={privacy.closePinModal}
-        onSubmit={privacy.handlePinSubmit}
-      />
+      {modal.open ? (
+        <PinModal
+          open={modal.open}
+          title={modal.title}
+          description={modal.description}
+          error={modal.error}
+          loading={modal.loading}
+          onClose={modal.onClose}
+          onSubmit={modal.onSubmit}
+        />
+      ) : null}
     </PrivacyLockContext.Provider>
   );
 }

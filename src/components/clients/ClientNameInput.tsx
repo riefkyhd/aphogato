@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
-import type { Client } from "@/lib/types";
+import {
+  fetchClientNamesCached,
+  type ClientNameOption,
+} from "@/lib/clients/clientNamesCache";
 
 export function ClientNameInput({
   id = "client",
@@ -20,24 +23,18 @@ export function ClientNameInput({
   placeholder?: string;
   required?: boolean;
 }) {
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientNameOption[]>([]);
   const listId = `${id}-suggestions`;
 
   useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const res = await fetch("/api/clients", { signal: controller.signal });
-        const json = await res.json();
-        if (!controller.signal.aborted && res.ok && Array.isArray(json)) {
-          setClients(json as Client[]);
-        }
-      } catch {
-        // ignore — free text still works or fetch aborted on unmount
+    let cancelled = false;
+    void fetchClientNamesCached().then((rows) => {
+      if (!cancelled) {
+        setClients(rows);
       }
-    })();
+    });
     return () => {
-      controller.abort();
+      cancelled = true;
     };
   }, []);
 

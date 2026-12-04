@@ -36,6 +36,8 @@ function ListThumb({ src }: { src: string }) {
       alt=""
       width={60}
       height={60}
+      loading="lazy"
+      decoding="async"
       className="h-[60px] w-[60px] shrink-0 object-cover bg-bg-elevated"
       onError={() => {
         setFailed(true);
@@ -147,6 +149,7 @@ function ListPreview({
           <img
             src={src}
             alt={photo.filename}
+            decoding="async"
             className={cn(
               "max-h-full max-w-full object-contain transition-opacity",
               loading ? "opacity-0" : "opacity-100",

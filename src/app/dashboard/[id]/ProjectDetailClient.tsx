@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FEATURES } from "@/lib/features";
@@ -12,17 +13,14 @@ import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews"
 import { FileText, Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { DeletePhotosDialog } from "@/components/DeletePhotosDialog";
-import { DeleteProjectDialog } from "@/components/DeleteProjectDialog";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { PhotoDropHint } from "@/components/PhotoDropHint";
 import { PhotoGallerySection } from "@/components/PhotoGallerySection";
 import { StatusDot, type ProjectStatus } from "@/components/StatusDot";
 import { ServiceBadges } from "@/components/common/ServiceBadges";
 import { PaymentStatusBadge } from "@/components/common/PaymentStatusBadge";
-import { CancelUploadDialog } from "@/components/CancelUploadDialog";
-import { UploadProgressDock } from "@/components/UploadProgressDock";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Skeleton } from "@/components/loading/Skeleton";
 import { usePhotoDropZone } from "@/hooks/usePhotoDropZone";
 import { useManagePhotoActivation } from "@/hooks/useManagePhotoActivation";
 import { usePhotoManageSelection } from "@/hooks/usePhotoManageSelection";
@@ -30,9 +28,6 @@ import { useProjectPhotoUpload } from "@/hooks/useProjectPhotoUpload";
 import { useSyncServerPhotos } from "@/hooks/useSyncServerPhotos";
 import { ProjectActions } from "./ProjectActions";
 import { DeliverablesChecklist } from "@/components/DeliverablesChecklist";
-import { ProjectDealSection } from "@/components/projects/ProjectDealSection";
-import { ProjectScheduleSection } from "@/components/projects/ProjectScheduleSection";
-import { ProjectCostsSummary } from "@/components/projects/ProjectCostsSummary";
 import { ProjectSettingsAccordion } from "@/components/projects/ProjectSettingsAccordion";
 import { ProjectCloudinaryUsageBadge } from "@/components/cloudinary/ProjectCloudinaryUsageBadge";
 import { ProjectImageKitBadge } from "@/components/imagekit/ProjectImageKitBadge";
@@ -49,9 +44,74 @@ import {
   normalizeMaxPhotoSelection,
 } from "@/lib/photoSelectionLimit";
 import { resolveProjectCoverUrl } from "@/lib/projectCover";
-import type { CalendarEvent, ExpenseEntry, IncomeEntry, Photo, PhotoStage, Project } from "@/lib/types";
+import type {
+  CalendarEvent,
+  DeliverableItem,
+  ExpenseEntry,
+  IncomeEntry,
+  Photo,
+  PhotoStage,
+  Project,
+} from "@/lib/types";
 import type { SavedQuotation } from "@/lib/quotations/db";
 import { cn } from "@/lib/utils";
+
+const TabFallback = () => (
+  <div className="space-y-4 py-4" aria-busy="true">
+    <Skeleton className="h-24 w-full" />
+    <Skeleton className="h-40 w-full" />
+  </div>
+);
+
+const ProjectCostsSummary = dynamic(
+  () =>
+    import("@/components/projects/ProjectCostsSummary").then(
+      (m) => m.ProjectCostsSummary
+    ),
+  { ssr: false, loading: TabFallback }
+);
+
+const ProjectScheduleSection = dynamic(
+  () =>
+    import("@/components/projects/ProjectScheduleSection").then(
+      (m) => m.ProjectScheduleSection
+    ),
+  { ssr: false, loading: TabFallback }
+);
+
+const ProjectDealSection = dynamic(
+  () =>
+    import("@/components/projects/ProjectDealSection").then(
+      (m) => m.ProjectDealSection
+    ),
+  { ssr: false, loading: TabFallback }
+);
+
+const DeletePhotosDialog = dynamic(
+  () =>
+    import("@/components/DeletePhotosDialog").then((m) => m.DeletePhotosDialog),
+  { ssr: false }
+);
+
+const DeleteProjectDialog = dynamic(
+  () =>
+    import("@/components/DeleteProjectDialog").then(
+      (m) => m.DeleteProjectDialog
+    ),
+  { ssr: false }
+);
+
+const CancelUploadDialog = dynamic(
+  () =>
+    import("@/components/CancelUploadDialog").then((m) => m.CancelUploadDialog),
+  { ssr: false }
+);
+
+const UploadProgressDock = dynamic(
+  () =>
+    import("@/components/UploadProgressDock").then((m) => m.UploadProgressDock),
+  { ssr: false }
+);
 
 type ProjectWorkspaceTab = "photos" | "budget" | "schedule" | "deal";
 
@@ -62,6 +122,7 @@ export function ProjectDetailClient({
   initialQuotation = null,
   initialIncome = null,
   initialExpenses = [],
+  initialDeliverables,
 }: {
   project: Project;
   initialPhotos: Photo[];
@@ -69,6 +130,7 @@ export function ProjectDetailClient({
   initialQuotation?: SavedQuotation | null;
   initialIncome?: IncomeEntry | null;
   initialExpenses?: ExpenseEntry[];
+  initialDeliverables?: DeliverableItem[];
 }) {
   const router = useRouter();
   const { guardSensitiveAction } = usePrivacyLockContext();
@@ -84,6 +146,9 @@ export function ProjectDetailClient({
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletingProject, setDeletingProject] = useState(false);
+  const [cloudinaryUsageRequested, setCloudinaryUsageRequested] = useState(
+    !FEATURES.photographerFirstUi
+  );
 
   useEffect(() => {
     setProjectState(project);
@@ -298,7 +363,8 @@ export function ProjectDetailClient({
     usage: cloudinaryUsage,
     loading: cloudinaryUsageLoading,
   } = useProjectCloudinaryUsage(
-    isCloudinaryProject ? projectState.cloudinary_account : null
+    isCloudinaryProject ? projectState.cloudinary_account : null,
+    { enabled: cloudinaryUsageRequested }
   );
 
   const coverImageUrl = useMemo(
@@ -332,23 +398,27 @@ export function ProjectDetailClient({
         />
       )}
 
-      <DeletePhotosDialog
-        open={deleteDialogOpen}
-        photos={photosToDelete}
-        clientSelectedPhotos={clientPicksInDelete}
-        deleting={deleting}
-        onClose={() => setDeleteDialogOpen(false)}
-        onConfirm={confirmDeletePhotos}
-      />
+      {deleteDialogOpen ? (
+        <DeletePhotosDialog
+          open={deleteDialogOpen}
+          photos={photosToDelete}
+          clientSelectedPhotos={clientPicksInDelete}
+          deleting={deleting}
+          onClose={() => setDeleteDialogOpen(false)}
+          onConfirm={confirmDeletePhotos}
+        />
+      ) : null}
 
-      <DeleteProjectDialog
-        open={deleteProjectOpen}
-        projectName={projectState.name}
-        photoCount={photos.length}
-        deleting={deletingProject}
-        onClose={() => setDeleteProjectOpen(false)}
-        onConfirm={confirmDeleteProject}
-      />
+      {deleteProjectOpen ? (
+        <DeleteProjectDialog
+          open={deleteProjectOpen}
+          projectName={projectState.name}
+          photoCount={photos.length}
+          deleting={deletingProject}
+          onClose={() => setDeleteProjectOpen(false)}
+          onConfirm={confirmDeleteProject}
+        />
+      ) : null}
 
       <DashboardMain>
         <header className="mb-6">
@@ -444,6 +514,7 @@ export function ProjectDetailClient({
               faceSearchEnabled={faceSearchActive}
               coverImageUrl={coverImageUrl}
               upload={upload}
+              onShareDialogOpen={() => setCloudinaryUsageRequested(true)}
             />
           </div>
 
@@ -468,7 +539,11 @@ export function ProjectDetailClient({
           <section aria-label="Photo gallery" className="space-y-6">
             {FEATURES.deliverables ? (
               <div className="border border-border bg-bg-secondary p-4 sm:p-5">
-                <DeliverablesChecklist projectId={projectState.id} compact />
+                <DeliverablesChecklist
+                  projectId={projectState.id}
+                  initialItems={initialDeliverables}
+                  compact
+                />
               </div>
             ) : null}
 
@@ -641,6 +716,9 @@ export function ProjectDetailClient({
             onPhotosUpdated={setPhotosFromServer}
             onFolderRenamed={markProjectMutated}
             onRequestDelete={() => setDeleteProjectOpen(true)}
+            onOpenChange={(isOpen) => {
+              if (isOpen) setCloudinaryUsageRequested(true);
+            }}
           />
         </div>
       </DashboardMain>

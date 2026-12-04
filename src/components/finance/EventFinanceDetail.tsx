@@ -2,7 +2,7 @@
 
 import { format, parseISO } from "date-fns";
 import Link from "next/link";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { MaskedMoney } from "@/components/privacy/MaskedMoney";
 import {
   EXPENSE_CATEGORY_LABELS,
@@ -15,7 +15,7 @@ import { FEATURES } from "@/lib/features";
 import type { ExpenseEntry, IncomeEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function EventFinanceDetail({
+export const EventFinanceDetail = memo(function EventFinanceDetail({
   eventId,
   events,
   income,
@@ -30,13 +30,22 @@ export function EventFinanceDetail({
   showAmounts: boolean;
   onEditExpense: (entry: ExpenseEntry) => void;
 }) {
-  const event = events.find((row) => row.id === eventId);
-  const eventIncome = income.find((row) => row.event_id === eventId) ?? null;
+  const event = useMemo(
+    () => events.find((row) => row.id === eventId),
+    [events, eventId]
+  );
+  const eventIncome = useMemo(
+    () => income.find((row) => row.event_id === eventId) ?? null,
+    [income, eventId]
+  );
   const eventExpenses = useMemo(
     () => filterExpensesForEvent(expenses, eventId),
     [expenses, eventId]
   );
-  const expenseTotal = sumExpenseAmounts(eventExpenses);
+  const expenseTotal = useMemo(
+    () => sumExpenseAmounts(eventExpenses),
+    [eventExpenses]
+  );
   const net = (eventIncome?.amount ?? 0) - expenseTotal;
 
   const categoryTotals = useMemo(() => {
@@ -178,4 +187,4 @@ export function EventFinanceDetail({
       )}
     </section>
   );
-}
+});

@@ -4,6 +4,9 @@ import { FEATURES } from "@/lib/features";
 import { FeatureDisabled } from "@/components/FeatureDisabled";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { unwrapQuery } from "@/lib/api/supabaseQuery";
+import { buildFinanceBreakdown } from "@/lib/finance/breakdown";
+import { normalizeExpense, normalizeIncome } from "@/lib/finance/normalize";
+import { buildFinanceSummary } from "@/lib/finance/summary";
 import { Skeleton } from "@/components/loading/Skeleton";
 import type { CalendarEvent } from "@/lib/types";
 
@@ -54,12 +57,6 @@ export default async function FinancePage() {
   ]);
 
   // Server-side load via supabase directly (avoid self-fetch without URL)
-  const { buildFinanceSummary } = await import("@/lib/finance/summary");
-  const { buildFinanceBreakdown } = await import("@/lib/finance/breakdown");
-  const { normalizeIncome, normalizeExpense } = await import(
-    "@/lib/finance/normalize"
-  );
-
   const incomeRows = unwrapQuery<Array<Parameters<typeof normalizeIncome>[0]>>(
     "finance.income",
     incomeRes

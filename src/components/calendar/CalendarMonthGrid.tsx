@@ -1,14 +1,13 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import {
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
   format,
-  isSameDay,
   isSameMonth,
   isToday,
-  parseISO,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
@@ -19,11 +18,7 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_VISIBLE = 3;
 
-function eventsOnDay(events: CalendarEvent[], day: Date): CalendarEvent[] {
-  return events.filter((e) => isSameDay(parseISO(e.shoot_date), day));
-}
-
-export function CalendarMonthGrid({
+export const CalendarMonthGrid = memo(function CalendarMonthGrid({
   events,
   currentMonth,
   onEventClick,
@@ -34,11 +29,28 @@ export function CalendarMonthGrid({
   onEventClick: (event: CalendarEvent) => void;
   onDayClick: (date: Date) => void;
 }) {
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const gridStart = startOfWeek(monthStart);
-  const gridEnd = endOfWeek(monthEnd);
-  const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
+  const days = useMemo(() => {
+    const monthStart = startOfMonth(currentMonth);
+    const monthEnd = endOfMonth(currentMonth);
+    return eachDayOfInterval({
+      start: startOfWeek(monthStart),
+      end: endOfWeek(monthEnd),
+    });
+  }, [currentMonth]);
+
+  const eventsByDateKey = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const ev of events) {
+      const key = ev.shoot_date.slice(0, 10);
+      const list = map.get(key);
+      if (list) {
+        list.push(ev);
+      } else {
+        map.set(key, [ev]);
+      }
+    }
+    return map;
+  }, [events]);
 
   return (
     <div className="flex flex-col min-h-0 flex-1">
@@ -54,14 +66,16 @@ export function CalendarMonthGrid({
       </div>
       <div className="grid grid-cols-7 flex-1 auto-rows-fr min-h-[280px] sm:min-h-[400px] lg:min-h-[480px]">
         {days.map((day) => {
-          const dayEvents = eventsOnDay(events, day);
+          const dayKey = format(day, "yyyy-MM-dd");
+          const dayEvents = eventsByDateKey.get(dayKey) ?? [];
           const inMonth = isSameMonth(day, currentMonth);
+          const today = isToday(day);
           const visible = dayEvents.slice(0, MAX_VISIBLE);
           const overflow = dayEvents.length - MAX_VISIBLE;
 
           return (
             <div
-              key={day.toISOString()}
+              key={dayKey}
               role="button"
               tabIndex={0}
               aria-label={format(day, "MMMM d, yyyy")}
@@ -76,7 +90,7 @@ export function CalendarMonthGrid({
               className={cn(
                 "flex cursor-pointer flex-col items-stretch text-left min-h-[56px] sm:min-h-[80px] lg:min-h-[100px] p-0.5 sm:p-1 border border-border bg-bg-secondary transition-colors hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-text-primary",
                 !inMonth && "opacity-40",
-                isToday(day) &&
+                today &&
                   "bg-bg-elevated border-text-primary ring-1 ring-inset ring-text-primary/40"
               )}
             >
@@ -84,11 +98,11 @@ export function CalendarMonthGrid({
                 <span
                   className={cn(
                     "inline-flex items-center justify-center text-[11px] leading-none",
-                    isToday(day)
+                    today
                       ? "h-[22px] min-w-[22px] rounded-full bg-text-primary text-bg-primary font-medium"
                       : "text-text-muted"
                   )}
-                  aria-current={isToday(day) ? "date" : undefined}
+                  aria-current={today ? "date" : undefined}
                 >
                   {format(day, "d")}
                 </span>
@@ -137,4 +151,4 @@ export function CalendarMonthGrid({
       </div>
     </div>
   );
-}
+});

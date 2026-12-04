@@ -12,7 +12,6 @@ import { uploadProjectReferenceViaCloudinary } from "@/lib/directCloudinaryClien
 import { filterImageUploadFiles } from "@/lib/imageUploadFiles";
 import { useConfirmAction } from "@/lib/hooks/useConfirmAction";
 import { useUndoableDelete } from "@/lib/hooks/useUndoableDelete";
-import { exportMoodboardPdf } from "@/lib/references/exportMoodboardPdf";
 import type { ProjectReference } from "@/lib/types";
 
 export function ProjectReferencesSection({
@@ -138,6 +137,9 @@ export function ProjectReferencesSection({
     if (references.length === 0) return;
     setExporting(true);
     try {
+      const { exportMoodboardPdf } = await import(
+        "@/lib/references/exportMoodboardPdf"
+      );
       await exportMoodboardPdf({
         projectName,
         clientName,

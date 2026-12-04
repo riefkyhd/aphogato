@@ -1,5 +1,5 @@
 import { format, parseISO } from "date-fns";
-import { forwardRef } from "react";
+import { forwardRef, memo } from "react";
 import { formatMoney } from "@/lib/finance/formatMoney";
 import type { InvoiceDraft } from "@/lib/invoices/types";
 import {
@@ -32,7 +32,8 @@ function MetaLabel({ children }: { children: React.ReactNode }) {
 }
 
 /** Print-layout invoice preview — fixed 794px A4 structure with explicit px units. */
-export const InvoicePreview = forwardRef<HTMLElement, { draft: InvoiceDraft }>(
+export const InvoicePreview = memo(
+  forwardRef<HTMLElement, { draft: InvoiceDraft }>(
   function InvoicePreview({ draft }, ref) {
     const items = draft.lineItems.filter((item) => item.description.trim());
     const deliverables = draft.deliverables.filter((item) =>
@@ -383,4 +384,5 @@ export const InvoicePreview = forwardRef<HTMLElement, { draft: InvoiceDraft }>(
       </article>
     );
   }
+)
 );

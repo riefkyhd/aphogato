@@ -1,10 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { FEATURES } from "@/lib/features";
 import { ProjectsViewToggle } from "@/components/projects/ProjectsViewToggle";
-import { NewProjectModal } from "@/components/projects/NewProjectModal";
+
+const NewProjectModal = dynamic(
+  () =>
+    import("@/components/projects/NewProjectModal").then(
+      (m) => m.NewProjectModal
+    ),
+  { ssr: false }
+);
 
 export function ProjectsPageHeader({
   title = "Projects",
@@ -34,10 +42,12 @@ export function ProjectsPageHeader({
               <Plus className="h-4 w-4" strokeWidth={1.75} />
               New project
             </button>
-            <NewProjectModal
-              open={modalOpen}
-              onClose={() => setModalOpen(false)}
-            />
+            {modalOpen ? (
+              <NewProjectModal
+                open={modalOpen}
+                onClose={() => setModalOpen(false)}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>

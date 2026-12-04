@@ -23,7 +23,8 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const verifyingRef = useRef(false);
+  const pendingActionRef = useRef<(() => void) | null>(null);
   const [pinModalTitle, setPinModalTitle] = useState("Enter PIN");
   const [pinModalDescription, setPinModalDescription] = useState(
     "Enter your privacy PIN to continue."
@@ -67,13 +68,14 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
   const isLocked = pinEnabled && !sessionUnlocked;
 
   const closePinModal = useCallback(() => {
-    if (verifying) return;
+    if (verifyingRef.current) return;
     setPinModalOpen(false);
     setPinError(null);
-    setPendingAction(null);
-  }, [verifying]);
+    pendingActionRef.current = null;
+  }, []);
 
   const verifyPin = useCallback(async (pin: string) => {
+    verifyingRef.current = true;
     setVerifying(true);
     setPinError(null);
     try {
@@ -96,6 +98,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       setPinError("Failed to verify PIN");
       return false;
     } finally {
+      verifyingRef.current = false;
       setVerifying(false);
     }
   }, []);
@@ -108,7 +111,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
           "Enter your privacy PIN to view finance and perform sensitive actions."
       );
       setPinError(null);
-      setPendingAction(null);
+      pendingActionRef.current = null;
       setPinModalOpen(true);
     },
     []
@@ -117,13 +120,13 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
   const handlePinSubmit = useCallback(
     async (pin: string) => {
       const ok = await verifyPin(pin);
-      if (ok && pendingAction) {
-        const action = pendingAction;
-        setPendingAction(null);
+      if (ok && pendingActionRef.current) {
+        const action = pendingActionRef.current;
+        pendingActionRef.current = null;
         action();
       }
     },
-    [verifyPin, pendingAction]
+    [verifyPin]
   );
 
   const guardSensitiveAction = useCallback(
@@ -140,7 +143,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
         opts?.description ?? "Enter your privacy PIN to continue with this action."
       );
       setPinError(null);
-      setPendingAction(() => action);
+      pendingActionRef.current = action;
       setPinModalOpen(true);
     },
     [pinEnabled, sessionUnlocked]
@@ -165,7 +168,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
     setSessionUnlocked(false);
   }, []);
 
-  return useMemo(
+  const state = useMemo(
     () => ({
       pinEnabled,
       settingsLoaded,
@@ -173,14 +176,8 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       sessionUnlocked,
       moneyVisible,
       pinModalOpen,
-      pinError,
-      verifying,
-      pinModalTitle,
-      pinModalDescription,
       refreshSettings,
       requestUnlock,
-      closePinModal,
-      handlePinSubmit,
       guardSensitiveAction,
       toggleMoneyVisible,
       lockSession,
@@ -192,19 +189,26 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       sessionUnlocked,
       moneyVisible,
       pinModalOpen,
-      pinError,
-      verifying,
-      pinModalTitle,
-      pinModalDescription,
       refreshSettings,
       requestUnlock,
-      closePinModal,
-      handlePinSubmit,
       guardSensitiveAction,
       toggleMoneyVisible,
       lockSession,
     ]
   );
+
+  return {
+    state,
+    modal: {
+      open: pinModalOpen,
+      title: pinModalTitle,
+      description: pinModalDescription,
+      error: pinError,
+      loading: verifying,
+      onClose: closePinModal,
+      onSubmit: handlePinSubmit,
+    },
+  };
 }
 
-export type PrivacyLockState = ReturnType<typeof usePrivacyLock>;
+export type PrivacyLockState = ReturnType<typeof usePrivacyLock>["state"];

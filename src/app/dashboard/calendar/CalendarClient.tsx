@@ -8,6 +8,7 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns";
+import dynamic from "next/dynamic";
 import { Camera, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Info } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,17 +16,11 @@ import { useUserPreferencesContext } from "@/components/preferences/UserPreferen
 import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
 import { DashboardMain } from "@/components/layout/DashboardShell";
-import { CalendarListView } from "@/components/calendar/CalendarListView";
 import { CalendarMonthGrid } from "@/components/calendar/CalendarMonthGrid";
 import { ConnectGoogleCalendarButton } from "@/components/calendar/ConnectGoogleCalendarButton";
-import { DeleteEventDialog } from "@/components/calendar/DeleteEventDialog";
-import { ExportSocialModal } from "@/components/calendar/ExportSocialModal";
-import { ProductionTimelineView } from "@/components/calendar/ProductionTimelineView";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
-import {
-  EventDetailPanel,
-  type CalendarProject,
-} from "@/components/calendar/EventDetailPanel";
+import type { CalendarProject } from "@/components/calendar/EventDetailPanel";
+import { emitTodayEventsFromList } from "@/lib/calendar/todayEventsSync";
 import {
   PAYMENT_STATUS_LABELS,
   type PaymentStatus,
@@ -40,20 +35,94 @@ import {
   shouldConfirmIncompleteDelivery,
   toggleServiceProgress,
 } from "@/lib/calendar/productionTimeline";
-import {
-  EventFormModal,
-  type EventFormPrefill,
-} from "@/components/calendar/EventFormModal";
+import type { EventFormPrefill } from "@/components/calendar/EventFormModal";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Skeleton } from "@/components/loading/Skeleton";
 import {
   PageToolbarActions,
   toolbarButtonClass,
 } from "@/components/ui/PageToolbarActions";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { exportCalendarListPdf } from "@/lib/calendar/exportCalendarListPdf";
 import type { FinanceEventOption } from "@/lib/finance/financeOptions";
+
+const CalendarListView = dynamic(
+  () =>
+    import("@/components/calendar/CalendarListView").then(
+      (m) => m.CalendarListView
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-2 py-2" aria-busy="true">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-14 w-full" />
+      </div>
+    ),
+  }
+);
+
+const ProductionTimelineView = dynamic(
+  () =>
+    import("@/components/calendar/ProductionTimelineView").then(
+      (m) => m.ProductionTimelineView
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-3" aria-busy="true" aria-label="Loading production timeline">
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-16" />
+          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-8 w-20" />
+        </div>
+        <div className="hidden md:grid md:grid-cols-5 gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-64 w-full" />
+          ))}
+        </div>
+        <div className="md:hidden space-y-2">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </div>
+    ),
+  }
+);
+
+const EventDetailPanel = dynamic(
+  () =>
+    import("@/components/calendar/EventDetailPanel").then(
+      (m) => m.EventDetailPanel
+    ),
+  { ssr: false }
+);
+
+const EventFormModal = dynamic(
+  () =>
+    import("@/components/calendar/EventFormModal").then(
+      (m) => m.EventFormModal
+    ),
+  { ssr: false }
+);
+
+const DeleteEventDialog = dynamic(
+  () =>
+    import("@/components/calendar/DeleteEventDialog").then(
+      (m) => m.DeleteEventDialog
+    ),
+  { ssr: false }
+);
+
+const ExportSocialModal = dynamic(
+  () =>
+    import("@/components/calendar/ExportSocialModal").then(
+      (m) => m.ExportSocialModal
+    ),
+  { ssr: false }
+);
 import { parseMoneyInput } from "@/lib/finance/formatMoney";
 import { normalizeExpense, normalizeIncome } from "@/lib/finance/normalize";
 import type {
@@ -82,10 +151,19 @@ export function CalendarClient({
   const { guardSensitiveAction } = usePrivacyLockContext();
   const { preferences, loaded: prefsLoaded } = useUserPreferencesContext();
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
+  const didMountEventsRef = useRef(false);
 
   useEffect(() => {
     setEvents(initialEvents);
   }, [initialEvents]);
+
+  useEffect(() => {
+    if (!didMountEventsRef.current) {
+      didMountEventsRef.current = true;
+      return;
+    }
+    emitTodayEventsFromList(events);
+  }, [events]);
 
   const [incomeByEventId, setIncomeByEventId] = useState<
     Record<string, IncomeEntry>
@@ -144,6 +222,13 @@ export function CalendarClient({
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
   const panelOpen = Boolean(panelEvent);
+  const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
+
+  useEffect(() => {
+    if (panelOpen) {
+      setHasOpenedPanel(true);
+    }
+  }, [panelOpen]);
   const viewingTodayMonth = isSameMonth(currentMonth, new Date());
   const unsyncedCount = useMemo(
     () => events.filter((e) => !e.google_event_id).length,
@@ -770,14 +855,17 @@ export function CalendarClient({
                 return;
               }
               setExporting(true);
-              void exportCalendarListPdf(exportEvents, {
-                title: isMonthScoped
-                  ? `Shoot schedule • ${format(currentMonth, "MMMM yyyy")}`
-                  : "Shoot schedule • all events",
-                filename: isMonthScoped
-                  ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.pdf`
-                  : undefined,
-              })
+              void import("@/lib/calendar/exportCalendarListPdf")
+                .then(({ exportCalendarListPdf }) =>
+                  exportCalendarListPdf(exportEvents, {
+                    title: isMonthScoped
+                      ? `Shoot schedule • ${format(currentMonth, "MMMM yyyy")}`
+                      : "Shoot schedule • all events",
+                    filename: isMonthScoped
+                      ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.pdf`
+                      : undefined,
+                  })
+                )
                 .then(() => toast.success("Schedule PDF downloaded"))
                 .catch((err) =>
                   toast.error(
@@ -949,29 +1037,31 @@ export function CalendarClient({
             />
           )}
         </div>
-        <EventDetailPanel
-          event={panelEvent}
-          projects={projects}
-          isGoogleConnected={isGoogleConnected}
-          isOAuthConfigured={isOAuthConfigured}
-          income={panelIncome}
-          eventExpenses={panelExpenses}
-          financeLoading={panelFinanceLoading}
-          financeEvents={financeEvents}
-          financeProjects={projects}
-          onExpensesChanged={() => void refreshExpenses()}
-          onPaymentStatusChange={handlePaymentStatusChange}
-          productionUpdating={
-            Boolean(panelEvent && productionUpdatingId === panelEvent.id)
-          }
-          onMoveStage={handleMoveProductionStage}
-          onToggleService={handleToggleService}
-          onAssignService={handleAssignService}
-          open={panelOpen}
-          onEdit={openEditEvent}
-          onDelete={requestDelete}
-          onClose={closePanel}
-        />
+        {hasOpenedPanel ? (
+          <EventDetailPanel
+            event={panelEvent}
+            projects={projects}
+            isGoogleConnected={isGoogleConnected}
+            isOAuthConfigured={isOAuthConfigured}
+            income={panelIncome}
+            eventExpenses={panelExpenses}
+            financeLoading={panelFinanceLoading}
+            financeEvents={financeEvents}
+            financeProjects={projects}
+            onExpensesChanged={() => void refreshExpenses()}
+            onPaymentStatusChange={handlePaymentStatusChange}
+            productionUpdating={
+              Boolean(panelEvent && productionUpdatingId === panelEvent.id)
+            }
+            onMoveStage={handleMoveProductionStage}
+            onToggleService={handleToggleService}
+            onAssignService={handleAssignService}
+            open={panelOpen}
+            onEdit={openEditEvent}
+            onDelete={requestDelete}
+            onClose={closePanel}
+          />
+        ) : null}
       </div>
 
       <ConfirmDialog
@@ -1000,40 +1090,46 @@ export function CalendarClient({
         onConfirm={() => void confirmIncompleteDelivery()}
       />
 
-      <EventFormModal
-        open={modalOpen}
-        initialDate={formInitialDate}
-        event={editingEvent}
-        projects={projects}
-        initialIncomeAmount={editIncomeAmount}
-        prefill={formPrefill}
-        saving={saving}
-        onSave={handleSave}
-        onClose={() => {
-          if (!saving) {
-            setModalOpen(false);
-            setEditingEvent(null);
-            setFormPrefill(null);
-          }
-        }}
-      />
+      {modalOpen ? (
+        <EventFormModal
+          open={modalOpen}
+          initialDate={formInitialDate}
+          event={editingEvent}
+          projects={projects}
+          initialIncomeAmount={editIncomeAmount}
+          prefill={formPrefill}
+          saving={saving}
+          onSave={handleSave}
+          onClose={() => {
+            if (!saving) {
+              setModalOpen(false);
+              setEditingEvent(null);
+              setFormPrefill(null);
+            }
+          }}
+        />
+      ) : null}
 
-      <DeleteEventDialog
-        open={deleteDialogOpen}
-        title={panelEvent?.title ?? ""}
-        wasSynced={Boolean(panelEvent?.google_event_id)}
-        isGoogleConnected={isGoogleConnected}
-        deleting={deleting}
-        onClose={() => !deleting && setDeleteDialogOpen(false)}
-        onConfirm={confirmDelete}
-      />
+      {deleteDialogOpen ? (
+        <DeleteEventDialog
+          open={deleteDialogOpen}
+          title={panelEvent?.title ?? ""}
+          wasSynced={Boolean(panelEvent?.google_event_id)}
+          isGoogleConnected={isGoogleConnected}
+          deleting={deleting}
+          onClose={() => !deleting && setDeleteDialogOpen(false)}
+          onConfirm={confirmDelete}
+        />
+      ) : null}
 
-      <ExportSocialModal
-        open={socialModalOpen}
-        onClose={() => setSocialModalOpen(false)}
-        events={events}
-        defaultMonth={currentMonth}
-      />
+      {socialModalOpen ? (
+        <ExportSocialModal
+          open={socialModalOpen}
+          onClose={() => setSocialModalOpen(false)}
+          events={events}
+          defaultMonth={currentMonth}
+        />
+      ) : null}
     </DashboardMain>
   );
 }

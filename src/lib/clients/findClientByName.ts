@@ -5,10 +5,15 @@ export async function findClientByName(
   supabase: SupabaseClient,
   name: string
 ): Promise<Client | null> {
-  const normalized = name.trim().toLowerCase();
+  const trimmed = name.trim();
+  const normalized = trimmed.toLowerCase();
   if (!normalized) return null;
 
-  const { data, error } = await supabase.from("clients").select("*");
+  const escaped = trimmed.replace(/[%_\\]/g, "\\$&");
+  const { data, error } = await supabase
+    .from("clients")
+    .select("*")
+    .ilike("name", escaped);
   if (error) throw error;
 
   return (

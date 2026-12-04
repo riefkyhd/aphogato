@@ -1,15 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
-import { MobileMoreSheet } from "@/components/layout/MobileMoreSheet";
 import { MobileTabIcon } from "@/components/layout/NavIcons";
 import { FEATURES } from "@/lib/features";
 import { mobileTabIsActive } from "@/lib/nav";
 import { getMobilePrimaryTabs } from "@/lib/navConfig";
 import { cn } from "@/lib/utils";
+
+const MobileMoreSheet = dynamic(
+  () =>
+    import("@/components/layout/MobileMoreSheet").then(
+      (m) => m.MobileMoreSheet
+    ),
+  { ssr: false }
+);
 
 export function MobileBottomNav({
   shootsToday = 0,
@@ -114,7 +122,7 @@ export function MobileBottomNav({
         </div>
       </nav>
 
-      <MobileMoreSheet open={moreOpen} onClose={closeMore} />
+      {moreOpen ? <MobileMoreSheet open={moreOpen} onClose={closeMore} /> : null}
     </>
   );
 }

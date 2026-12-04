@@ -1,5 +1,5 @@
 import { format, parseISO } from "date-fns";
-import { forwardRef } from "react";
+import { forwardRef, memo } from "react";
 import {
   quotationDownPayment,
   quotationSubtotal,
@@ -33,7 +33,8 @@ function MetaLabel({ children }: { children: React.ReactNode }) {
 }
 
 /** Print-layout quotation preview — fixed 794px A4 structure with explicit px units. */
-export const QuotationPreview = forwardRef<
+export const QuotationPreview = memo(
+  forwardRef<
   HTMLElement,
   { draft: QuotationDraft }
 >(function QuotationPreview({ draft }, ref) {
@@ -382,4 +383,5 @@ export const QuotationPreview = forwardRef<
       </div>
     </article>
   );
-});
+})
+);

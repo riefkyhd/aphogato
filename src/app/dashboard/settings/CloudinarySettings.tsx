@@ -15,6 +15,10 @@ import {
   usagePeakPercent,
 } from "@/lib/cloudinary/display";
 import { isCloudinaryAccountDisabled } from "@/lib/cloudinary/accountStatus";
+import {
+  fetchCloudinarySettingsCached,
+  invalidateCloudinarySettingsCache,
+} from "@/lib/cloudinary/clientCache";
 import { cn } from "@/lib/utils";
 
 type CloudinarySettingsResponse = {
@@ -127,15 +131,9 @@ export function CloudinarySettings() {
     else setLoading(true);
 
     try {
-      const url = refresh
-        ? "/api/settings/cloudinary?refresh=1"
-        : "/api/settings/cloudinary";
-      const res = await fetch(url);
-      const json = (await res.json()) as CloudinarySettingsResponse & {
-        error?: string;
-      };
-      if (!res.ok) {
-        throw new Error(json.error ?? "Failed to load Cloudinary settings");
+      const json = await fetchCloudinarySettingsCached({ refresh });
+      if (!json) {
+        throw new Error("Failed to load Cloudinary settings");
       }
       setAccounts(json.accounts);
       setUsage(json.usage);
@@ -170,6 +168,7 @@ export function CloudinarySettings() {
       if (!res.ok) {
         throw new Error(json.error ?? "Failed to save Cloudinary settings");
       }
+      invalidateCloudinarySettingsCache();
       setAccounts(json.accounts);
       setUsage(json.usage);
       setDefaultAccountId(json.defaultAccountId);

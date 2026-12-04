@@ -13,7 +13,7 @@ export function MasonryColumnGrid<T>({
   layoutMode = "dashboard",
 }: {
   items: T[];
-  renderItem: (item: T) => React.ReactNode;
+  renderItem: (item: T, columnCount: number) => React.ReactNode;
   getKey: (item: T) => string;
   className?: string;
   layoutMode?: "gallery" | "dashboard";
@@ -34,7 +34,9 @@ export function MasonryColumnGrid<T>({
           className={cn("flex min-w-0 flex-1 flex-col", gapClass)}
         >
           {column.map((item) => (
-            <Fragment key={getKey(item)}>{renderItem(item)}</Fragment>
+            <Fragment key={getKey(item)}>
+              {renderItem(item, columnCount)}
+            </Fragment>
           ))}
         </div>
       ))}

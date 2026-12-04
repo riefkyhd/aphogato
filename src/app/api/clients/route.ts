@@ -13,10 +13,26 @@ function normalizeClientRow(row: Client): Client {
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const { supabase } = auth;
+
+  const url = new URL(request.url);
+  const fields = url.searchParams.get("fields");
+
+  if (fields === "names") {
+    const { data, error } = await supabase
+      .from("clients")
+      .select("id, name")
+      .order("name", { ascending: true });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(data ?? []);
+  }
 
   const { data, error } = await supabase
     .from("clients")

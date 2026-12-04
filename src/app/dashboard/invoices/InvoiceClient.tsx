@@ -3,7 +3,14 @@
 import { FileDown, FileText } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
 import { InvoicePreview } from "@/components/invoices/InvoicePreview";
@@ -23,9 +30,9 @@ import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { format, parseISO } from "date-fns";
 import { formatMoney, parseMoneyInput } from "@/lib/finance/formatMoney";
 import { createBlankInvoice, DEFAULT_INVOICE_TERMS, DEFAULT_INVOICE_TERMS_FULL } from "@/lib/invoices/defaults";
-import { exportInvoicePdf } from "@/lib/invoices/exportInvoicePdf";
 import { invoiceFromQuotation } from "@/lib/invoices/fromQuotation";
 import type { InvoiceDraft } from "@/lib/invoices/types";
+import { waitForOffscreenPreviewMount } from "@/lib/quotations/quotationCapture";
 import {
   quotationFinalBalance,
   quotationSubtotal,
@@ -66,6 +73,7 @@ export function InvoiceClient({
     null
   );
   const [draft, setDraft] = useState<InvoiceDraft>(() => createBlankInvoice());
+  const deferredDraft = useDeferredValue(draft);
   const [exporting, setExporting] = useState(false);
   const pdfExportRef = useRef<HTMLElement>(null);
 
@@ -104,14 +112,16 @@ export function InvoiceClient({
   );
 
   const handleExportPdf = useCallback(async () => {
-    const exportRoot = pdfExportRef.current;
-    if (!exportRoot) {
-      toast.error("Preview not ready for export");
-      return;
-    }
-
     setExporting(true);
     try {
+      const [exportRoot, { exportInvoicePdf }] = await Promise.all([
+        waitForOffscreenPreviewMount(pdfExportRef),
+        import("@/lib/invoices/exportInvoicePdf"),
+      ]);
+      if (!exportRoot) {
+        toast.error("Preview not ready for export");
+        return;
+      }
       await exportInvoicePdf(draft, exportRoot);
       toast.success("Invoice PDF downloaded");
     } catch (err) {
@@ -121,8 +131,14 @@ export function InvoiceClient({
     }
   }, [draft]);
 
-  const total = quotationSubtotal(draft.lineItems);
-  const balanceDue = quotationFinalBalance(draft.lineItems, draft.depositPaid);
+  const total = useMemo(
+    () => quotationSubtotal(draft.lineItems),
+    [draft.lineItems]
+  );
+  const balanceDue = useMemo(
+    () => quotationFinalBalance(draft.lineItems, draft.depositPaid),
+    [draft.lineItems, draft.depositPaid]
+  );
 
   const activePaymentMode: "full" | "split" | "custom" = useMemo(() => {
     if (draft.paymentMode) return draft.paymentMode;
@@ -493,20 +509,22 @@ export function InvoiceClient({
           <p className="text-[11px] uppercase tracking-label text-text-muted mb-3">
             Preview
           </p>
-          {/* 1:1 High-Resolution Offscreen Export Target (794px base, untransformed, opacity: 1 offscreen) */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: "fixed",
-              left: "-9999px",
-              top: 0,
-              pointerEvents: "none",
-            }}
-          >
-            <InvoicePreview ref={pdfExportRef} draft={draft} />
-          </div>
+          {/* 1:1 High-Resolution Offscreen Export Target (mounted strictly during PDF export) */}
+          {exporting ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "fixed",
+                left: "-9999px",
+                top: 0,
+                pointerEvents: "none",
+              }}
+            >
+              <InvoicePreview ref={pdfExportRef} draft={draft} />
+            </div>
+          ) : null}
           <QuotationPageFrame>
-            <InvoicePreview draft={draft} />
+            <InvoicePreview draft={deferredDraft} />
           </QuotationPageFrame>
         </div>
       </div>

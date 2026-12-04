@@ -91,7 +91,7 @@ export async function loadHomeData(): Promise<HomeData> {
       .lte("entry_date", end),
     supabase
       .from("quotations")
-      .select("*")
+      .select("id, quote_number, client_name, project_title")
       .order("quote_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .limit(3),

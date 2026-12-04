@@ -1,23 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CloudinaryAccountPublic } from "@/lib/cloudinary/types";
-import type { CloudinaryAccountUsagePublic } from "@/lib/cloudinary/types";
+import { fetchCloudinarySettingsCached } from "@/lib/cloudinary/clientCache";
+import type {
+  CloudinaryAccountPublic,
+  CloudinaryAccountUsagePublic,
+} from "@/lib/cloudinary/types";
 
-type CloudinarySettingsResponse = {
-  accounts: CloudinaryAccountPublic[];
-  usage: CloudinaryAccountUsagePublic[];
-};
-
-export function useProjectCloudinaryUsage(cloudinaryAccountId: string | null) {
+export function useProjectCloudinaryUsage(
+  cloudinaryAccountId: string | null,
+  options?: { enabled?: boolean }
+) {
+  const enabled = options?.enabled ?? true;
   const [account, setAccount] = useState<CloudinaryAccountPublic | null>(null);
   const [usage, setUsage] = useState<CloudinaryAccountUsagePublic | null>(null);
-  const [loading, setLoading] = useState(Boolean(cloudinaryAccountId));
+  const [loading, setLoading] = useState(
+    Boolean(cloudinaryAccountId && enabled)
+  );
 
   useEffect(() => {
-    if (!cloudinaryAccountId) {
-      setAccount(null);
-      setUsage(null);
+    if (!cloudinaryAccountId || !enabled) {
+      if (!cloudinaryAccountId) {
+        setAccount(null);
+        setUsage(null);
+      }
       setLoading(false);
       return;
     }
@@ -27,10 +33,8 @@ export function useProjectCloudinaryUsage(cloudinaryAccountId: string | null) {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch("/api/settings/cloudinary");
-        if (!res.ok) return;
-        const json = (await res.json()) as CloudinarySettingsResponse;
-        if (cancelled) return;
+        const json = await fetchCloudinarySettingsCached();
+        if (!json || cancelled) return;
 
         const matchedAccount =
           json.accounts.find((entry) => entry.id === cloudinaryAccountId) ??
@@ -52,7 +56,7 @@ export function useProjectCloudinaryUsage(cloudinaryAccountId: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [cloudinaryAccountId]);
+  }, [cloudinaryAccountId, enabled]);
 
   return { account, usage, loading };
 }

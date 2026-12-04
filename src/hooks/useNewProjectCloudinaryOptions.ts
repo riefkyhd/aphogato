@@ -1,28 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  fetchCloudinarySettingsCached,
+  type CloudinarySettingsPayload,
+} from "@/lib/cloudinary/clientCache";
 import type {
   CloudinaryAccountPublic,
   CloudinaryAccountUsagePublic,
 } from "@/lib/cloudinary/types";
-
-type CloudinarySettingsResponse = {
-  accounts: CloudinaryAccountPublic[];
-  defaultAccountId: string;
-  usage: CloudinaryAccountUsagePublic[];
-  newProjectHint: {
-    defaultUsage: CloudinaryAccountUsagePublic | null;
-    suggestedAccountId: string | null;
-    message: string | null;
-  };
-};
 
 export function useNewProjectCloudinaryOptions() {
   const [accounts, setAccounts] = useState<CloudinaryAccountPublic[]>([]);
   const [usage, setUsage] = useState<CloudinaryAccountUsagePublic[]>([]);
   const [defaultAccountId, setDefaultAccountId] = useState("");
   const [hint, setHint] =
-    useState<CloudinarySettingsResponse["newProjectHint"] | null>(null);
+    useState<CloudinarySettingsPayload["newProjectHint"] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,10 +24,8 @@ export function useNewProjectCloudinaryOptions() {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch("/api/settings/cloudinary");
-        if (!res.ok) return;
-        const json = (await res.json()) as CloudinarySettingsResponse;
-        if (cancelled) return;
+        const json = await fetchCloudinarySettingsCached();
+        if (!json || cancelled) return;
         setAccounts(json.accounts);
         setUsage(json.usage);
         setDefaultAccountId(json.defaultAccountId);

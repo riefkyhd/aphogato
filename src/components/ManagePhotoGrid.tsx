@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useEffect } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { MasonryColumnGrid } from "@/components/MasonryColumnGrid";
 import { ClientPickIndicator } from "@/components/ClientPickIndicator";
 import { ProjectCoverIndicator } from "@/components/ProjectCoverIndicator";
@@ -10,6 +10,44 @@ import { ManageSelectionOverlay } from "@/components/ManageSelectionOverlay";
 import { useMarqueeSelection } from "@/hooks/useMarqueeSelection";
 import type { ManagePhotoActivateMeta } from "@/lib/managePhotoActivate";
 import type { Photo } from "@/lib/types";
+
+const getPhotoKey = (ph: Photo) => ph.id;
+
+const ManageGridItem = memo(function ManageGridItem({
+  photo,
+  selected,
+  isCover,
+  registerRef,
+  suppressClickRef,
+  onPhotoActivate,
+}: {
+  photo: Photo;
+  selected: boolean;
+  isCover: boolean;
+  registerRef: (id: string, el: HTMLElement | null) => void;
+  suppressClickRef: React.MutableRefObject<boolean>;
+  onPhotoActivate: (id: string, meta: ManagePhotoActivateMeta) => void;
+}) {
+  return (
+    <ManagePhotoCell
+      photoId={photo.id}
+      registerRef={registerRef}
+      suppressClickRef={suppressClickRef}
+      selected={selected}
+      onPhotoActivate={onPhotoActivate}
+      aria-label={`${photo.filename}${selected ? ", selected for deletion" : ""}`}
+    >
+      <MasonryPhoto
+        src={photo.cloudinary_url}
+        alt={photo.filename}
+        className="pointer-events-none select-none transition duration-200 group-hover:brightness-105"
+      />
+      {photo.is_selected && <ClientPickIndicator />}
+      {isCover ? <ProjectCoverIndicator /> : null}
+      {selected && <ManageSelectionOverlay />}
+    </ManagePhotoCell>
+  );
+});
 
 export function ManagePhotoGrid({
   photos,
@@ -64,6 +102,20 @@ export function ManagePhotoGrid({
     suppressClickRef,
   });
 
+  const renderItem = useCallback(
+    (ph: Photo) => (
+      <ManageGridItem
+        photo={ph}
+        selected={manageSelectedIds.has(ph.id)}
+        isCover={ph.id === coverPhotoId}
+        registerRef={registerCellRef}
+        suppressClickRef={suppressClickRef}
+        onPhotoActivate={onManagePhotoActivate}
+      />
+    ),
+    [coverPhotoId, manageSelectedIds, onManagePhotoActivate, registerCellRef]
+  );
+
   return (
     <div
       ref={containerRef}
@@ -71,29 +123,8 @@ export function ManagePhotoGrid({
     >
       <MasonryColumnGrid
         items={photos}
-        getKey={(ph) => ph.id}
-        renderItem={(ph) => {
-          const isManageSelected = manageSelectedIds.has(ph.id);
-          return (
-            <ManagePhotoCell
-              photoId={ph.id}
-              registerRef={registerCellRef}
-              suppressClickRef={suppressClickRef}
-              selected={isManageSelected}
-              onActivate={(meta) => onManagePhotoActivate(ph.id, meta)}
-              aria-label={`${ph.filename}${isManageSelected ? ", selected for deletion" : ""}`}
-            >
-              <MasonryPhoto
-                src={ph.cloudinary_url}
-                alt={ph.filename}
-                className="pointer-events-none select-none transition duration-200 group-hover:brightness-105"
-              />
-              {ph.is_selected && <ClientPickIndicator />}
-              {ph.id === coverPhotoId ? <ProjectCoverIndicator /> : null}
-              {isManageSelected && <ManageSelectionOverlay />}
-            </ManagePhotoCell>
-          );
-        }}
+        getKey={getPhotoKey}
+        renderItem={renderItem}
       />
 
       {marqueeBox && (

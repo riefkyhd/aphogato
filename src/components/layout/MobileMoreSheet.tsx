@@ -21,14 +21,17 @@ export function MobileMoreSheet({
   onClose: () => void;
 }) {
   const pathname = usePathname();
+  const initialPathnameRef = useRef(pathname);
   const items = getMobileMoreItems();
   const panelRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(open);
   useFocusTrap(panelRef, open, onClose);
 
-  // Auto-close whenever navigation completes
+  // Auto-close whenever navigation completes (skip initial mount)
   useEffect(() => {
+    if (pathname === initialPathnameRef.current) return;
+    initialPathnameRef.current = pathname;
     onClose();
   }, [pathname, onClose]);
 

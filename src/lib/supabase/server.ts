@@ -1,8 +1,9 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { getSupabasePublishableKey, getSupabaseUrl } from "./env";
 
-export function createServerSupabase() {
+export const createServerSupabase = cache(function createServerSupabase() {
   const cookieStore = cookies();
 
   return createServerClient(getSupabaseUrl(), getSupabasePublishableKey(), {
@@ -26,4 +27,4 @@ export function createServerSupabase() {
       },
     },
   });
-}
+});

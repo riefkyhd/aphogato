@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import {
@@ -32,7 +32,7 @@ function formatListDate(iso: string | null): string {
 
 const STORAGE_KEY = "aphogato-quotation-archive-open";
 
-export function QuotationArchive({
+export const QuotationArchive = memo(function QuotationArchive({
   items,
   activeId,
   onLoad,
@@ -304,4 +304,4 @@ export function QuotationArchive({
       ) : null}
     </section>
   );
-}
+});

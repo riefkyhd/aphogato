@@ -33,6 +33,7 @@ const nextConfig = {
     ];
   },
   experimental: {
+    optimizePackageImports: ["lucide-react", "date-fns"],
     // Short client cache for snappy back-nav; mutations call router.refresh().
     staleTimes: {
       dynamic: 30,

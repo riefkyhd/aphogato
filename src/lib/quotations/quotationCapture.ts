@@ -1,11 +1,40 @@
+import type { RefObject } from "react";
 import {
   QUOTATION_PAGE_WIDTH_MM,
   QUOTATION_PAGE_WIDTH_PX,
 } from "@/lib/quotations/quotationPage";
 
 const CAPTURE_SCALE = 2;
+const IMAGE_LOAD_TIMEOUT_MS = 4000;
 
-async function waitForCaptureAssets(root: HTMLElement): Promise<void> {
+function nextAnimationFrame(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+/**
+ * Waits for a lazily mounted offscreen preview ref to attach in the DOM,
+ * then waits for fonts and every embedded `<img>` (`MH_logo.png`, etc.) to decode.
+ */
+export async function waitForOffscreenPreviewMount(
+  ref: RefObject<HTMLElement | null>
+): Promise<HTMLElement | null> {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    if (ref.current) {
+      await waitForCaptureAssets(ref.current);
+      return ref.current;
+    }
+    await nextAnimationFrame();
+  }
+  return ref.current;
+}
+
+export async function waitForCaptureAssets(root: HTMLElement): Promise<void> {
+  await nextAnimationFrame();
+  await nextAnimationFrame();
+
   if (typeof document !== "undefined" && document.fonts?.ready) {
     await document.fonts.ready;
   }
@@ -14,10 +43,15 @@ async function waitForCaptureAssets(root: HTMLElement): Promise<void> {
   await Promise.all(
     images.map(async (img) => {
       if (!img.complete || img.naturalWidth === 0) {
-        await new Promise<void>((resolve) => {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true });
-        });
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          }),
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, IMAGE_LOAD_TIMEOUT_MS);
+          }),
+        ]);
       }
       if (typeof img.decode === "function") {
         await img.decode().catch(() => {});

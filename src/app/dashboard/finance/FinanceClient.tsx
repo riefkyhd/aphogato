@@ -1,13 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { format, parseISO } from "date-fns";
 import { Eye, EyeOff, FileDown, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardMain } from "@/components/layout/DashboardShell";
-import { EventFinanceDetail } from "@/components/finance/EventFinanceDetail";
-import { ExportFinanceReportModal } from "@/components/finance/ExportFinanceReportModal";
 import {
   EventFinanceFilter,
   getEventsWithFinanceInPeriod,
@@ -30,9 +29,32 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { ModalShell } from "@/components/ui/ModalShell";
-import { ExpenseFormModal } from "@/components/finance/ExpenseFormModal";
 import { ExpenseQuickAdd } from "@/components/finance/ExpenseQuickAdd";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
+
+const EventFinanceDetail = dynamic(
+  () =>
+    import("@/components/finance/EventFinanceDetail").then(
+      (m) => m.EventFinanceDetail
+    ),
+  { ssr: false }
+);
+
+const ExpenseFormModal = dynamic(
+  () =>
+    import("@/components/finance/ExpenseFormModal").then(
+      (m) => m.ExpenseFormModal
+    ),
+  { ssr: false }
+);
+
+const ExportFinanceReportModal = dynamic(
+  () =>
+    import("@/components/finance/ExportFinanceReportModal").then(
+      (m) => m.ExportFinanceReportModal
+    ),
+  { ssr: false }
+);
 import type {
   FinanceEventOption,
   FinanceProjectOption,
@@ -58,11 +80,6 @@ import {
 } from "@/lib/finance/linkLabels";
 import { formatMoney } from "@/lib/finance/formatMoney";
 import { filterEntriesByMonth } from "@/lib/finance/summary";
-import {
-  downloadFinanceReport,
-  formatFinanceReportCsv,
-  formatReportPeriodLabel,
-} from "@/lib/finance/exportReport";
 import type {
   ExpenseEntry,
   FinanceSummary,
@@ -390,22 +407,42 @@ export function FinanceClient({
     );
   }
 
+  const periodLabel = useMemo(() => {
+    if (month === null) return String(year);
+    const d = new Date(year, month - 1, 1);
+    return format(d, "MMMM yyyy");
+  }, [year, month]);
+
+  const periodIncomeEntries = useMemo(
+    () => (month ? filterEntriesByMonth(income, year, month) : income),
+    [income, year, month]
+  );
+
+  const periodExpenseEntries = useMemo(
+    () => (month ? filterEntriesByMonth(expenses, year, month) : expenses),
+    [expenses, year, month]
+  );
+
   function handleExportCsv() {
     guardSensitiveAction(
       () => {
-        const csv = formatFinanceReportCsv({
-          year,
-          month,
-          summary,
-          income,
-          expenses,
-          events,
-          projects,
-        });
-        downloadFinanceReport(csv, year, month);
-        toast.success(
-          `Exported ${formatReportPeriodLabel(year, month)} report`
-        );
+        void import("@/lib/finance/exportReport")
+          .then(({ downloadFinanceReport, formatFinanceReportCsv }) => {
+            const csv = formatFinanceReportCsv({
+              year,
+              month,
+              summary,
+              income,
+              expenses,
+              events,
+              projects,
+            });
+            downloadFinanceReport(csv, year, month);
+            toast.success(`Exported ${periodLabel} report`);
+          })
+          .catch(() => {
+            toast.error("Failed to export report");
+          });
       },
       {
         title: "Export finance report",
@@ -608,10 +645,8 @@ export function FinanceClient({
         <EventFinanceDetail
           eventId={selectedEventId}
           events={events}
-          income={month ? filterEntriesByMonth(income, year, month) : income}
-          expenses={
-            month ? filterEntriesByMonth(expenses, year, month) : expenses
-          }
+          income={periodIncomeEntries}
+          expenses={periodExpenseEntries}
           showAmounts={showAmounts}
           onEditExpense={(row) => {
             setEditingExpense(row);
@@ -823,60 +858,64 @@ export function FinanceClient({
         }}
       />
 
-      <ExpenseFormModal
-        open={expenseModal}
-        entry={editingExpense}
-        events={events}
-        projects={projects}
-        defaultDate={
-          month
-            ? `${year}-${String(month).padStart(2, "0")}-01`
-            : format(new Date(), "yyyy-MM-dd")
-        }
-        saving={saving}
-        onClose={() => {
-          setExpenseModal(false);
-          setEditingExpense(null);
-        }}
-        onSave={async (payload, action) => {
-          setSaving(true);
-          const result = await saveExpenseApi(
-            payload,
-            editingExpense?.id
-          );
-          setSaving(false);
-
-          if (!result.ok) {
-            toast.error(result.error);
-            return false;
+      {expenseModal ? (
+        <ExpenseFormModal
+          open={expenseModal}
+          entry={editingExpense}
+          events={events}
+          projects={projects}
+          defaultDate={
+            month
+              ? `${year}-${String(month).padStart(2, "0")}-01`
+              : format(new Date(), "yyyy-MM-dd")
           }
-
-          toast.success(
-            editingExpense ? "Expense updated" : "Expense added"
-          );
-          applyExpenseEntry(result.entry);
-
-          if (editingExpense || action === "close") {
+          saving={saving}
+          onClose={() => {
             setExpenseModal(false);
             setEditingExpense(null);
-          }
+          }}
+          onSave={async (payload, action) => {
+            setSaving(true);
+            const result = await saveExpenseApi(
+              payload,
+              editingExpense?.id
+            );
+            setSaving(false);
 
-          return true;
-        }}
-      />
-      <ExportFinanceReportModal
-        open={reportModalOpen}
-        onClose={() => setReportModalOpen(false)}
-        year={year}
-        month={month}
-        periodLabel={formatReportPeriodLabel(year, month)}
-        income={income}
-        expenses={expenses}
-        events={events}
-        projects={projects}
-        selectedEventId={selectedEventId || undefined}
-        onDownloadCsv={handleExportCsv}
-      />
+            if (!result.ok) {
+              toast.error(result.error);
+              return false;
+            }
+
+            toast.success(
+              editingExpense ? "Expense updated" : "Expense added"
+            );
+            applyExpenseEntry(result.entry);
+
+            if (editingExpense || action === "close") {
+              setExpenseModal(false);
+              setEditingExpense(null);
+            }
+
+            return true;
+          }}
+        />
+      ) : null}
+      {reportModalOpen ? (
+        <ExportFinanceReportModal
+          open={reportModalOpen}
+          onClose={() => setReportModalOpen(false)}
+          year={year}
+          month={month}
+          periodLabel={periodLabel}
+          income={income}
+          expenses={expenses}
+          events={events}
+          projects={projects}
+          selectedEventId={selectedEventId || undefined}
+          onDownloadCsv={handleExportCsv}
+        />
+      ) : null}
       </div>
 
       <PrivacyLockedOverlay

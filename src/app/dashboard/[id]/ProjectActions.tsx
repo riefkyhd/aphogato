@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +16,15 @@ import type { ProjectStatus } from "@/components/StatusDot";
 import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
 import { FEATURES } from "@/lib/features";
 import { cn } from "@/lib/utils";
-import { ShareGalleryLinkDialog } from "@/components/cloudinary/ShareGalleryLinkDialog";
 import type { FaceSearchStatus } from "@/lib/faces/types";
+
+const ShareGalleryLinkDialog = dynamic(
+  () =>
+    import("@/components/cloudinary/ShareGalleryLinkDialog").then(
+      (m) => m.ShareGalleryLinkDialog
+    ),
+  { ssr: false }
+);
 
 const NEXT_STATUS: Record<ProjectStatus, ProjectStatus | null> = {
   pending: null,
@@ -116,6 +124,7 @@ export function ProjectActions({
   faceSearchEnabled,
   coverImageUrl,
   upload,
+  onShareDialogOpen,
 }: {
   projectId: string;
   galleryToken: string;
@@ -132,6 +141,7 @@ export function ProjectActions({
   faceSearchEnabled: boolean;
   coverImageUrl: string | null;
   upload: ProjectPhotoUpload;
+  onShareDialogOpen?: () => void;
 }) {
   const selectedFilenames = photos
     .filter((ph) => ph.is_selected && (ph.stage ?? "proof") === "proof")
@@ -143,6 +153,12 @@ export function ProjectActions({
   const [faceSearchStatus, setFaceSearchStatus] =
     useState<FaceSearchStatus | null>(null);
   const [faceSearchLoading, setFaceSearchLoading] = useState(false);
+
+  useEffect(() => {
+    if (shareDialogOpen) {
+      onShareDialogOpen?.();
+    }
+  }, [shareDialogOpen, onShareDialogOpen]);
 
   useEffect(() => {
     if (!FEATURES.faceSearch || !shareDialogOpen || !faceSearchEnabled) {
@@ -486,23 +502,25 @@ export function ProjectActions({
         )}
       </div>
 
-      <ShareGalleryLinkDialog
-        open={shareDialogOpen}
-        photoCount={photos.length}
-        coverImageUrl={coverImageUrl}
-        account={cloudinaryAccount}
-        usage={cloudinaryUsage}
-        loading={cloudinaryUsageLoading}
-        storageProvider={storageProvider}
-        faceSearch={
-          FEATURES.faceSearch && faceSearchEnabled ? faceSearchStatus : null
-        }
-        faceSearchLoading={
-          FEATURES.faceSearch && faceSearchEnabled && faceSearchLoading
-        }
-        onClose={() => setShareDialogOpen(false)}
-        onCopy={copyLink}
-      />
+      {shareDialogOpen ? (
+        <ShareGalleryLinkDialog
+          open={shareDialogOpen}
+          photoCount={photos.length}
+          coverImageUrl={coverImageUrl}
+          account={cloudinaryAccount}
+          usage={cloudinaryUsage}
+          loading={cloudinaryUsageLoading}
+          storageProvider={storageProvider}
+          faceSearch={
+            FEATURES.faceSearch && faceSearchEnabled ? faceSearchStatus : null
+          }
+          faceSearchLoading={
+            FEATURES.faceSearch && faceSearchEnabled && faceSearchLoading
+          }
+          onClose={() => setShareDialogOpen(false)}
+          onCopy={copyLink}
+        />
+      ) : null}
     </div>
   );
 }

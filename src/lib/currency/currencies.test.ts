@@ -44,4 +44,12 @@ describe("currencies registry", () => {
     expect(info.code).toBe("XYZ");
     expect(info.decimals).toBe(2);
   });
+
+  it("produces deterministic output across repeated cached formatter calls and negative amounts", () => {
+    const first = formatCurrency(2500000, "IDR");
+    const second = formatCurrency(2500000, "IDR");
+    expect(second).toBe(first);
+    expect(formatCurrency(-1200, "SGD")).toBe("-S$1,200.00");
+    expect(formatCurrency(Number.NaN, "USD")).toBe("$0.00");
+  });
 });

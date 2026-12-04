@@ -15,6 +15,10 @@ import { PrivacySettings } from "@/app/dashboard/settings/PrivacySettings";
 import { TodayReminderSettings } from "@/app/dashboard/settings/TodayReminderSettings";
 import { isGoogleOAuthConfigured } from "@/lib/calendar/googleOAuthConfig";
 import { isGoogleCalendarConnected } from "@/lib/calendar/googleSettings";
+import {
+  getImageKitUrlEndpoint,
+  isImageKitConfigured,
+} from "@/lib/imagekit/config";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +29,11 @@ export default async function SettingsPage() {
     isGoogleCalendarConnected(),
     Promise.resolve(isGoogleOAuthConfigured()),
   ]);
+
+  const imageKitConfigured = isImageKitConfigured();
+  const imageKitUrlEndpoint = imageKitConfigured
+    ? getImageKitUrlEndpoint()
+    : null;
 
   const connectionsNode = (
     <div className="space-y-6">
@@ -37,7 +46,12 @@ export default async function SettingsPage() {
         </Suspense>
       ) : null}
       {FEATURES.cloudinarySettings ? <CloudinarySettings /> : null}
-      {FEATURES.imagekitStorage ? <ImageKitSettings /> : null}
+      {FEATURES.imagekitStorage ? (
+        <ImageKitSettings
+          initialConfigured={imageKitConfigured}
+          initialUrlEndpoint={imageKitUrlEndpoint}
+        />
+      ) : null}
     </div>
   );
 

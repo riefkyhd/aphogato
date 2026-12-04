@@ -58,10 +58,12 @@ export async function getCloudinarySettings(options?: {
     message: string | null;
   };
 }> {
-  const defaultAccountId = await getDefaultCloudinaryAccountId();
-  const usage = await getCloudinaryUsageForAllAccounts({
-    refresh: options?.refreshUsage,
-  });
+  const [defaultAccountId, usage] = await Promise.all([
+    getDefaultCloudinaryAccountId(),
+    getCloudinaryUsageForAllAccounts({
+      refresh: options?.refreshUsage,
+    }),
+  ]);
 
   return {
     accounts: listCloudinaryAccountsPublic(),

@@ -1,9 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { CSSProperties } from "react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { DashboardTodayReminder } from "@/app/dashboard/DashboardTodayReminder";
-import { CommandPalette } from "@/components/CommandPalette";
 import {
   DashboardSidebar,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
@@ -13,17 +13,43 @@ import {
 import { DashboardTopbar } from "@/components/layout/DashboardTopbar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { MobileTopBar } from "@/components/layout/MobileTopBar";
-import { RouteHeaderProvider } from "@/components/layout/RouteHeaderContext";
+import {
+  OPEN_COMMAND_PALETTE_EVENT,
+  RouteHeaderProvider,
+} from "@/components/layout/RouteHeaderContext";
 import { TopRouteProgressBar } from "@/components/layout/TopRouteProgressBar";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { subscribeTodayEvents } from "@/lib/calendar/todayEventsSync";
 import { FEATURES } from "@/lib/features";
 import type { CalendarEvent } from "@/lib/types";
 
+const CommandPalette = dynamic(
+  () => import("@/components/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
+
 /** Responsive App Shell (Sidebar + Topbar on desktop, TopBar + BottomNav on mobile). */
-export function DashboardChrome({ children }: { children: React.ReactNode }) {
-  const [todayEvents, setTodayEvents] = useState<CalendarEvent[]>([]);
+export function DashboardChrome({
+  children,
+  initialTodayEvents = [],
+}: {
+  children: React.ReactNode;
+  initialTodayEvents?: CalendarEvent[];
+}) {
+  const [todayEvents, setTodayEvents] =
+    useState<CalendarEvent[]>(initialTodayEvents);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [animateSidebar, setAnimateSidebar] = useState(false);
+  const [paletteRequested, setPaletteRequested] = useState(false);
+
+  useEffect(() => {
+    setTodayEvents(initialTodayEvents);
+  }, [initialTodayEvents]);
+
+  useEffect(() => {
+    if (!FEATURES.todayShootsReminder) return;
+    return subscribeTodayEvents(setTodayEvents);
+  }, []);
 
   useEffect(() => {
     try {
@@ -36,6 +62,25 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (paletteRequested) return;
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteRequested(true);
+      }
+    }
+    function onOpenEvent() {
+      setPaletteRequested(true);
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
+    };
+  }, [paletteRequested]);
+
   const toggleSidebar = useCallback(() => {
     setAnimateSidebar(true);
     setSidebarCollapsed((prev) => {
@@ -47,27 +92,6 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-  }, []);
-
-  useEffect(() => {
-    if (!FEATURES.todayShootsReminder) return;
-
-    const controller = new AbortController();
-
-    void fetch("/api/calendar/events/today", { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { events?: CalendarEvent[] } | null) => {
-        if (!controller.signal.aborted && Array.isArray(json?.events)) {
-          setTodayEvents(json.events);
-        }
-      })
-      .catch(() => {
-        // Banner is optional; ignore fetch/abort errors.
-      });
-
-    return () => {
-      controller.abort();
-    };
   }, []);
 
   const shootsToday = FEATURES.todayShootsReminder ? todayEvents.length : 0;
@@ -118,7 +142,7 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
       </div>
 
       <MobileBottomNav shootsToday={shootsToday} />
-      <CommandPalette />
+      {paletteRequested ? <CommandPalette defaultOpen /> : null}
       <OfflineBanner />
     </RouteHeaderProvider>
   );

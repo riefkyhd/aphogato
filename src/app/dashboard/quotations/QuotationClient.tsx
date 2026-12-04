@@ -1,9 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { ArrowUpRight, CalendarPlus, Check, FileDown, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
@@ -12,17 +20,36 @@ import { startRouteProgress } from "@/components/layout/RouteHeaderContext";
 import { PrivacyLockedOverlay } from "@/components/privacy/PrivacyLockedOverlay";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
-import {
-  EventFormModal,
-  type EventFormPrefill,
-} from "@/components/calendar/EventFormModal";
+import type { EventFormPrefill } from "@/components/calendar/EventFormModal";
 import { ClientEventTools } from "@/components/quotations/ClientEventTools";
 import { ClientNameInput } from "@/components/clients/ClientNameInput";
 import { QuotationArchive } from "@/components/quotations/QuotationArchive";
-import { QuotationConfirmDialog } from "@/components/quotations/QuotationConfirmDialog";
-import { LaunchProjectDialog } from "@/components/quotations/LaunchProjectDialog";
 import { QuotationPageFrame } from "@/components/quotations/QuotationPageFrame";
 import { QuotationPreview } from "@/components/quotations/QuotationPreview";
+
+const EventFormModal = dynamic(
+  () =>
+    import("@/components/calendar/EventFormModal").then(
+      (m) => m.EventFormModal
+    ),
+  { ssr: false }
+);
+
+const QuotationConfirmDialog = dynamic(
+  () =>
+    import("@/components/quotations/QuotationConfirmDialog").then(
+      (m) => m.QuotationConfirmDialog
+    ),
+  { ssr: false }
+);
+
+const LaunchProjectDialog = dynamic(
+  () =>
+    import("@/components/quotations/LaunchProjectDialog").then(
+      (m) => m.LaunchProjectDialog
+    ),
+  { ssr: false }
+);
 import { ServiceTagSelector } from "@/components/common/ServiceTagSelector";
 import { SalesSectionNav } from "@/components/sales/SalesSectionNav";
 import { Button } from "@/components/ui/Button";
@@ -58,7 +85,7 @@ import {
   type SavedQuotation,
   savedQuotationToDraft,
 } from "@/lib/quotations/db";
-import { exportQuotationPdf } from "@/lib/quotations/exportQuotationPdf";
+import { waitForOffscreenPreviewMount } from "@/lib/quotations/quotationCapture";
 import type {
   QuotationDeliverable,
   QuotationDraft,
@@ -143,13 +170,19 @@ export function QuotationClient({
     [savedId, savedQuotations]
   );
 
+  const deferredDraft = useDeferredValue(draft);
+  const draftHasContent = useMemo(() => hasDraftContent(draft), [draft]);
+  const needsDiscardValue = savedId !== null || draftHasContent;
+  const needsDiscardRef = useRef(needsDiscardValue);
+  needsDiscardRef.current = needsDiscardValue;
+
   const needsDiscardConfirm = useCallback(
-    () => savedId !== null || hasDraftContent(draft),
-    [draft, savedId]
+    () => needsDiscardRef.current,
+    []
   );
 
   useUnsavedChangesGuard(
-    hydrated && savedId === null && hasDraftContent(draft),
+    hydrated && savedId === null && draftHasContent,
     "You have an unsaved quotation draft. Leave this page?"
   );
 
@@ -337,18 +370,58 @@ export function QuotationClient({
     savedQuotations,
   ]);
 
+  const latestSessionPayloadRef = useRef({
+    draft,
+    savedId,
+    revisionParentId,
+    draftRevision,
+  });
+  latestSessionPayloadRef.current = {
+    draft,
+    savedId,
+    revisionParentId,
+    draftRevision,
+  };
+  const pendingStorageFlushRef = useRef(false);
+
+  const flushStoredDraft = useCallback(() => {
+    if (!pendingStorageFlushRef.current) return;
+    pendingStorageFlushRef.current = false;
+    try {
+      localStorage.setItem(
+        QUOTATION_STORAGE_KEY,
+        serializeQuotationSession(latestSessionPayloadRef.current)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(
-      QUOTATION_STORAGE_KEY,
-      serializeQuotationSession({
-        draft,
-        savedId,
-        revisionParentId,
-        draftRevision,
-      })
-    );
-  }, [draft, draftRevision, hydrated, revisionParentId, savedId]);
+    pendingStorageFlushRef.current = true;
+    const timer = window.setTimeout(flushStoredDraft, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [draft, draftRevision, flushStoredDraft, hydrated, revisionParentId, savedId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const onPageHide = () => flushStoredDraft();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushStoredDraft();
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      flushStoredDraft();
+    };
+  }, [flushStoredDraft, hydrated]);
 
   const updateDraft = useCallback(
     (patch: Partial<QuotationDraft>) => {
@@ -642,14 +715,16 @@ export function QuotationClient({
   }, [deleteTarget, savedId, startNewBaseDraft]);
 
   const handleExportPdf = useCallback(async () => {
-    const exportRoot = pdfExportRef.current;
-    if (!exportRoot) {
-      toast.error("Preview not ready for export");
-      return;
-    }
-
     setExporting(true);
     try {
+      const [exportRoot, { exportQuotationPdf }] = await Promise.all([
+        waitForOffscreenPreviewMount(pdfExportRef),
+        import("@/lib/quotations/exportQuotationPdf"),
+      ]);
+      if (!exportRoot) {
+        toast.error("Preview not ready for export");
+        return;
+      }
       await exportQuotationPdf(draft, exportRoot);
       toast.success("Quotation PDF downloaded");
     } catch (err) {
@@ -759,7 +834,21 @@ export function QuotationClient({
     [router]
   );
 
-  const activePrices = priceListItems.filter((i) => i.active);
+  const activePrices = useMemo(
+    () => priceListItems.filter((i) => i.active),
+    [priceListItems]
+  );
+  const nextBaseQuoteNumber = useMemo(
+    () => peekNextBaseQuoteNumber(savedQuotations),
+    [savedQuotations]
+  );
+  const handleFinalInvoiceFromArchive = useCallback(
+    (item: SavedQuotation) => {
+      startRouteProgress();
+      router.push(`/dashboard/invoices?from=${encodeURIComponent(item.id)}`);
+    },
+    [router]
+  );
   const canSave = savedId === null;
   const discardDescription =
     discardAction?.type === "new"
@@ -773,30 +862,30 @@ export function QuotationClient({
   return (
     <DashboardMain>
       <div className={cn(isLocked && "blur-md pointer-events-none select-none")}>
-        <QuotationConfirmDialog
-        open={discardAction !== null}
-        title="Discard current draft?"
-        description={discardDescription}
-        confirmLabel="Continue"
-        onClose={() => setDiscardAction(null)}
-        onConfirm={confirmDiscard}
-      />
-      <QuotationConfirmDialog
-        open={deleteTarget !== null}
-        title="Delete quotation?"
-        description={
-          deleteTarget
-            ? `${deleteTarget.quote_number} will be removed from the archive. This cannot be undone.`
-            : ""
-        }
-        confirmLabel={deletingId ? "Deleting…" : "Delete quotation"}
-        confirming={deletingId !== null}
-        destructive
-        onClose={() => {
-          if (!deletingId) setDeleteTarget(null);
-        }}
-        onConfirm={() => void handleDeleteSaved()}
-      />
+        {discardAction !== null ? (
+          <QuotationConfirmDialog
+            open
+            title="Discard current draft?"
+            description={discardDescription}
+            confirmLabel="Continue"
+            onClose={() => setDiscardAction(null)}
+            onConfirm={confirmDiscard}
+          />
+        ) : null}
+        {deleteTarget !== null ? (
+          <QuotationConfirmDialog
+            open
+            title="Delete quotation?"
+            description={`${deleteTarget.quote_number} will be removed from the archive. This cannot be undone.`}
+            confirmLabel={deletingId ? "Deleting…" : "Delete quotation"}
+            confirming={deletingId !== null}
+            destructive
+            onClose={() => {
+              if (!deletingId) setDeleteTarget(null);
+            }}
+            onConfirm={() => void handleDeleteSaved()}
+          />
+        ) : null}
       <SalesSectionNav className="mb-6" />
 
       <header className="mb-8 border-b border-border pb-6">
@@ -920,13 +1009,8 @@ export function QuotationClient({
             activeId={savedId}
             onLoad={handleLoadSaved}
             onRevision={requestRevision}
-            onFinalInvoice={(item) => {
-              startRouteProgress();
-              router.push(
-                `/dashboard/invoices?from=${encodeURIComponent(item.id)}`
-              );
-            }}
-            onLaunchProject={(item) => setLaunchTarget(item)}
+            onFinalInvoice={handleFinalInvoiceFromArchive}
+            onLaunchProject={setLaunchTarget}
             onRequestDelete={setDeleteTarget}
             deletingId={deletingId}
           />
@@ -942,7 +1026,7 @@ export function QuotationClient({
                   id="quote-number"
                   className="text-[15px] text-text-primary tracking-[0.03em] tabular-nums py-2"
                 >
-                  {draft.quoteNumber || peekNextBaseQuoteNumber(savedQuotations)}
+                  {draft.quoteNumber || nextBaseQuoteNumber}
                 </p>
                 {draftRevision > 0 ? (
                   <p className="text-[11px] text-text-muted mt-1">
@@ -950,7 +1034,7 @@ export function QuotationClient({
                   </p>
                 ) : (
                   <p className="text-[11px] text-text-muted mt-1">
-                    Next base: {peekNextBaseQuoteNumber(savedQuotations)}
+                    Next base: {nextBaseQuoteNumber}
                   </p>
                 )}
               </div>
@@ -1465,20 +1549,22 @@ export function QuotationClient({
               A4 · 210 × 297 mm
             </p>
           </div>
-          {/* 1:1 High-Resolution Offscreen Export Target (794px base, untransformed, opacity: 1 offscreen) */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: "fixed",
-              left: "-9999px",
-              top: 0,
-              pointerEvents: "none",
-            }}
-          >
-            <QuotationPreview ref={pdfExportRef} draft={draft} />
-          </div>
+          {/* 1:1 High-Resolution Offscreen Export Target (mounted strictly during PDF export) */}
+          {exporting ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "fixed",
+                left: "-9999px",
+                top: 0,
+                pointerEvents: "none",
+              }}
+            >
+              <QuotationPreview ref={pdfExportRef} draft={draft} />
+            </div>
+          ) : null}
           <QuotationPageFrame>
-            <QuotationPreview draft={draft} />
+            <QuotationPreview draft={deferredDraft} />
           </QuotationPageFrame>
         </div>
       </div>
@@ -1534,33 +1620,37 @@ export function QuotationClient({
           ) : null}
         </div>
       ) : null}
-      <LaunchProjectDialog
-        open={Boolean(launchTarget)}
-        quote={launchTarget}
-        onClose={() => setLaunchTarget(null)}
-        onLaunched={(projectId) => {
-          const launchedId = launchTarget?.id;
-          if (launchedId) {
-            setSavedQuotations((prev) =>
-              prev.map((q) =>
-                q.id === launchedId
-                  ? { ...q, project_id: projectId, status: "accepted" }
-                  : q
-              )
-            );
-          }
-          startRouteProgress();
-          router.push(`/dashboard/${projectId}`);
-        }}
-      />
-      <EventFormModal
-        open={calendarModalOpen}
-        projects={[]}
-        prefill={calendarPrefill}
-        saving={savingCalendarEvent}
-        onSave={(payload) => void handleSaveCalendarEvent(payload)}
-        onClose={() => !savingCalendarEvent && setCalendarModalOpen(false)}
-      />
+      {launchTarget ? (
+        <LaunchProjectDialog
+          open={Boolean(launchTarget)}
+          quote={launchTarget}
+          onClose={() => setLaunchTarget(null)}
+          onLaunched={(projectId) => {
+            const launchedId = launchTarget?.id;
+            if (launchedId) {
+              setSavedQuotations((prev) =>
+                prev.map((q) =>
+                  q.id === launchedId
+                    ? { ...q, project_id: projectId, status: "accepted" }
+                    : q
+                )
+              );
+            }
+            startRouteProgress();
+            router.push(`/dashboard/${projectId}`);
+          }}
+        />
+      ) : null}
+      {calendarModalOpen ? (
+        <EventFormModal
+          open={calendarModalOpen}
+          projects={[]}
+          prefill={calendarPrefill}
+          saving={savingCalendarEvent}
+          onSave={(payload) => void handleSaveCalendarEvent(payload)}
+          onClose={() => !savingCalendarEvent && setCalendarModalOpen(false)}
+        />
+      ) : null}
       </div>
 
       <PrivacyLockedOverlay

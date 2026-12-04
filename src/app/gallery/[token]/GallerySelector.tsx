@@ -36,7 +36,6 @@ import {
   type GalleryScope,
 } from "@/components/gallery/GalleryScopeFilter";
 import { GallerySearchInput } from "@/components/gallery/GallerySearchInput";
-import { GalleryPhotoZoomLightbox } from "@/components/gallery/GalleryPhotoZoomLightbox";
 import { filterPhotosByFilename } from "@/lib/gallery/photoSearch";
 import { FEATURES } from "@/lib/features";
 import type { FaceSearchStatus } from "@/lib/faces/types";
@@ -50,6 +49,14 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { Photo, PhotoStage, Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const GalleryPhotoZoomLightbox = dynamic(
+  () =>
+    import("@/components/gallery/GalleryPhotoZoomLightbox").then(
+      (m) => m.GalleryPhotoZoomLightbox
+    ),
+  { ssr: false }
+);
 
 const FacePickModal = FEATURES.faceSearch
   ? dynamic(
@@ -374,25 +381,41 @@ export function GallerySelector({
     }
   }, [galleryScope, selectedCount]);
 
-  function toggle(id: string) {
-    if (isSelectionLocked || activeStage === "final") return;
-    if (!photos.some((p) => p.id === id)) return;
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
+  const photoIdSet = useMemo(
+    () => new Set(photos.map((p) => p.id)),
+    [photos]
+  );
+
+  const toggle = useCallback(
+    (id: string) => {
+      if (isSelectionLocked || activeStage === "final") return;
+      if (!photoIdSet.has(id)) return;
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+          setError(null);
+          return next;
+        }
+        if (prev.size >= maxSelection) {
+          setError(selectionAtLimitMessage(maxSelection));
+          return prev;
+        }
+        next.add(id);
         setError(null);
         return next;
-      }
-      if (prev.size >= maxSelection) {
-        setError(selectionAtLimitMessage(maxSelection));
-        return prev;
-      }
-      next.add(id);
-      setError(null);
-      return next;
-    });
-  }
+      });
+    },
+    [isSelectionLocked, activeStage, photoIdSet, maxSelection]
+  );
+
+  const handleOpenZoom = useCallback((id: string) => {
+    setZoomPhotoId(id);
+  }, []);
+
+  const handleFacePickPhoto = useCallback((photo: Photo) => {
+    setFacePickPhoto(photo);
+  }, []);
 
   async function syncGallery() {
     setSyncing(true);
@@ -746,13 +769,11 @@ export function GallerySelector({
                   viewStorageId={token}
                   selectedIds={selected}
                   onToggleSelect={toggle}
-                  onOpenZoom={(id) => setZoomPhotoId(id)}
+                  onOpenZoom={handleOpenZoom}
                   selectionLimitReached={selectionLimitReached}
                   facePickMode={FEATURES.faceSearch && facePickMode}
                   onFacePickPhoto={
-                    FEATURES.faceSearch
-                      ? (photo) => setFacePickPhoto(photo)
-                      : undefined
+                    FEATURES.faceSearch ? handleFacePickPhoto : undefined
                   }
                 />
               )}

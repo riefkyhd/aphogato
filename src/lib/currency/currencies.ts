@@ -79,6 +79,22 @@ export function getCurrencyInfo(code?: string | null): CurrencyInfo {
   };
 }
 
+const numberFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getNumberFormatter(locale: string, decimals: number): Intl.NumberFormat {
+  const key = `${locale}:${decimals}`;
+  let formatter = numberFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: "decimal",
+      maximumFractionDigits: decimals,
+      minimumFractionDigits: decimals,
+    });
+    numberFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatCurrency(
   amount: number,
   currencyCode: string = "IDR"
@@ -86,11 +102,9 @@ export function formatCurrency(
   const info = getCurrencyInfo(currencyCode);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
   const sign = safeAmount < 0 ? "-" : "";
-  const formattedNumber = new Intl.NumberFormat(info.locale, {
-    style: "decimal",
-    maximumFractionDigits: info.decimals,
-    minimumFractionDigits: info.decimals,
-  }).format(Math.abs(safeAmount));
+  const formattedNumber = getNumberFormatter(info.locale, info.decimals).format(
+    Math.abs(safeAmount)
+  );
   // Explicit symbol prefix guarantees identical SSR/client output across Node, Chromium, and WebKit ICU.
   const spacer = info.code === "IDR" || info.code === "MYR" ? " " : "";
   return `${sign}${info.symbol}${spacer}${formattedNumber}`;

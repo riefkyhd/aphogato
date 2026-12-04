@@ -8,65 +8,133 @@ import {
 
 export const runtime = "nodejs";
 
+const MAX_UUID_CACHE_ENTRIES = 500;
+const UUID_CACHE_TTL_MS = 10 * 60 * 1000;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type ResolvedMediaRecord = {
+  fileId: string;
+  filename: string;
+};
+
+const uuidMediaCache = new Map<
+  string,
+  { record: ResolvedMediaRecord; expiresAt: number }
+>();
+const uuidInflight = new Map<string, Promise<ResolvedMediaRecord>>();
+
+function setBoundedUuidCache(uuid: string, record: ResolvedMediaRecord) {
+  if (!uuidMediaCache.has(uuid) && uuidMediaCache.size >= MAX_UUID_CACHE_ENTRIES) {
+    const oldestKey = uuidMediaCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      uuidMediaCache.delete(oldestKey);
+    }
+  }
+  uuidMediaCache.set(uuid, {
+    record,
+    expiresAt: Date.now() + UUID_CACHE_TTL_MS,
+  });
+}
+
+async function resolveUuidToDriveFile(uuid: string): Promise<ResolvedMediaRecord> {
+  const cached = uuidMediaCache.get(uuid);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.record;
+  }
+
+  const inflight = uuidInflight.get(uuid);
+  if (inflight) {
+    return inflight;
+  }
+
+  const promise = (async () => {
+    try {
+      const supabase = createAdminSupabase();
+      let fileId = uuid;
+      let filename = "photo.jpg";
+
+      const { data: photo } = await supabase
+        .from("photos")
+        .select("id, filename, gdrive_file_id, cloudinary_url")
+        .eq("id", uuid)
+        .maybeSingle();
+
+      if (photo) {
+        filename = photo.filename;
+        if (photo.gdrive_file_id) {
+          fileId = photo.gdrive_file_id;
+        } else if (photo.cloudinary_url?.startsWith("gdrive://")) {
+          fileId = photo.cloudinary_url.replace("gdrive://", "");
+        }
+      } else {
+        const { data: ref } = await supabase
+          .from("project_references")
+          .select("id, filename, cloudinary_url")
+          .eq("id", uuid)
+          .maybeSingle();
+
+        if (ref?.cloudinary_url?.startsWith("gdrive://")) {
+          filename = ref.filename;
+          fileId = ref.cloudinary_url.replace("gdrive://", "");
+        }
+      }
+
+      const record = { fileId, filename };
+      if (fileId !== uuid) {
+        setBoundedUuidCache(uuid, record);
+      }
+      return record;
+    } finally {
+      uuidInflight.delete(uuid);
+    }
+  })();
+
+  uuidInflight.set(uuid, promise);
+  return promise;
+}
+
+function matchesIfNoneMatch(headerValue: string | null, etag: string): boolean {
+  if (!headerValue) return false;
+  return headerValue
+    .split(",")
+    .some((candidate) => candidate.trim() === etag || candidate.trim() === "*");
+}
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
+const IMMUTABLE_CACHE_CONTROL =
+  "public, max-age=31536000, s-maxage=31536000, immutable";
+const FALLBACK_CACHE_CONTROL = "public, max-age=60, s-maxage=60";
+
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   const photoOrFileId = params.id;
   if (!photoOrFileId) {
-    return new NextResponse("Not Found", { status: 404 });
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: NO_STORE_HEADERS,
+    });
   }
 
   const url = new URL(request.url);
   const widthParam = url.searchParams.get("w");
   const downloadParam = url.searchParams.get("download") === "1";
 
-  const supabase = createAdminSupabase();
-
-  // 1. Resolve photo record by ID or by gdrive_file_id
   let fileId = photoOrFileId;
   let filename = "photo.jpg";
 
-  // Check if it's a UUID (photos.id)
-  const isUuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      photoOrFileId
-    );
-
-  if (isUuid) {
-    const { data: photo } = await supabase
-      .from("photos")
-      .select("id, filename, gdrive_file_id, cloudinary_url")
-      .eq("id", photoOrFileId)
-      .maybeSingle();
-
-    if (photo) {
-      filename = photo.filename;
-      if (photo.gdrive_file_id) {
-        fileId = photo.gdrive_file_id;
-      } else if (photo.cloudinary_url?.startsWith("gdrive://")) {
-        fileId = photo.cloudinary_url.replace("gdrive://", "");
-      }
-    } else {
-      // Check project_references
-      const { data: ref } = await supabase
-        .from("project_references")
-        .select("id, filename, cloudinary_url")
-        .eq("id", photoOrFileId)
-        .maybeSingle();
-
-      if (ref?.cloudinary_url?.startsWith("gdrive://")) {
-        filename = ref.filename;
-        fileId = ref.cloudinary_url.replace("gdrive://", "");
-      }
-    }
+  if (UUID_RE.test(photoOrFileId)) {
+    const resolved = await resolveUuidToDriveFile(photoOrFileId);
+    fileId = resolved.fileId;
+    filename = resolved.filename;
   }
 
   try {
-    const token = await getGDriveAccessToken();
-
-    // 2. Full-Resolution Master Download Mode (?download=1)
+    // 1. Full-Resolution Master Download Mode (?download=1)
     if (downloadParam) {
+      const token = await getGDriveAccessToken();
       const driveRes = await fetch(
         `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
         {
@@ -77,6 +145,7 @@ export async function GET(
       if (!driveRes.ok) {
         return new NextResponse("File Not Found on Drive", {
           status: driveRes.status,
+          headers: NO_STORE_HEADERS,
         });
       }
 
@@ -99,19 +168,41 @@ export async function GET(
       });
     }
 
-    // 3. Responsive Thumbnail & Lightbox Mode (?w=...)
-    const meta = await getDriveFileMeta(fileId);
-    if (!meta) {
-      return new NextResponse("File Not Found", { status: 404 });
+    // 2. Responsive Thumbnail & Lightbox Mode (?w=...)
+    const requestedWidth = widthParam ? parseInt(widthParam, 10) : 900;
+    const targetWidth = Number.isNaN(requestedWidth)
+      ? 900
+      : Math.min(2560, Math.max(80, requestedWidth));
+
+    const resizedEtag = `W/"${fileId}-w${targetWidth}"`;
+    const rawEtag = `W/"${fileId}-raw"`;
+    const ifNoneMatch = request.headers.get("if-none-match");
+
+    if (matchesIfNoneMatch(ifNoneMatch, resizedEtag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: resizedEtag,
+          "Cache-Control": IMMUTABLE_CACHE_CONTROL,
+        },
+      });
     }
 
-    const requestedWidth = widthParam ? parseInt(widthParam, 10) : 900;
-    const targetWidth = isNaN(requestedWidth) ? 900 : Math.min(2560, Math.max(80, requestedWidth));
+    const [token, meta] = await Promise.all([
+      getGDriveAccessToken(),
+      getDriveFileMeta(fileId),
+    ]);
+
+    if (!meta) {
+      return new NextResponse("File Not Found", {
+        status: 404,
+        headers: NO_STORE_HEADERS,
+      });
+    }
 
     let thumbUrl = meta.thumbnailLink;
     if (thumbUrl) {
       // Google Drive thumbnailLink format: https://lh3.googleusercontent.com/...=s220
-      // Replace suffix =s220 with =s${targetWidth} or =w120-h120-c for small thumbs
       if (targetWidth <= 120) {
         thumbUrl = thumbUrl.replace(/=s\d+.*$/, "=w120-h120-c");
       } else {
@@ -123,18 +214,35 @@ export async function GET(
       });
 
       if (thumbRes.ok) {
-        const contentType = thumbRes.headers.get("content-type") ?? "image/jpeg";
+        const contentType =
+          thumbRes.headers.get("content-type") ?? "image/jpeg";
+        const contentLength = thumbRes.headers.get("content-length");
+        const headers: Record<string, string> = {
+          "Content-Type": contentType,
+          "Cache-Control": IMMUTABLE_CACHE_CONTROL,
+          ETag: resizedEtag,
+        };
+        if (contentLength) {
+          headers["Content-Length"] = contentLength;
+        }
         return new NextResponse(thumbRes.body, {
           status: 200,
-          headers: {
-            "Content-Type": contentType,
-            "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
-          },
+          headers,
         });
       }
     }
 
-    // Fallback: Stream directly from Drive if thumbnailLink is not yet generated
+    if (matchesIfNoneMatch(ifNoneMatch, rawEtag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: rawEtag,
+          "Cache-Control": FALLBACK_CACHE_CONTROL,
+        },
+      });
+    }
+
+    // Fallback: Stream directly from Drive with short TTL until thumbnailLink is generated
     const fallbackRes = await fetch(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
       {
@@ -143,21 +251,37 @@ export async function GET(
     );
 
     if (!fallbackRes.ok) {
-      return new NextResponse("Media Unavailable", { status: fallbackRes.status });
+      return new NextResponse("Media Unavailable", {
+        status: fallbackRes.status,
+        headers: NO_STORE_HEADERS,
+      });
+    }
+
+    const fallbackHeaders: Record<string, string> = {
+      "Content-Type": fallbackRes.headers.get("content-type") ?? "image/jpeg",
+      "Cache-Control": FALLBACK_CACHE_CONTROL,
+      ETag: rawEtag,
+    };
+    const fallbackLength = fallbackRes.headers.get("content-length");
+    if (fallbackLength) {
+      fallbackHeaders["Content-Length"] = fallbackLength;
     }
 
     return new NextResponse(fallbackRes.body, {
       status: 200,
-      headers: {
-        "Content-Type": fallbackRes.headers.get("content-type") ?? "image/jpeg",
-        "Cache-Control": "public, max-age=86400, s-maxage=86400",
-      },
+      headers: fallbackHeaders,
     });
   } catch (err) {
     if (err instanceof GDriveAuthError) {
-      return new NextResponse(err.message, { status: 401 });
+      return new NextResponse(err.message, {
+        status: 401,
+        headers: NO_STORE_HEADERS,
+      });
     }
     const message = err instanceof Error ? err.message : "Media Proxy Error";
-    return new NextResponse(message, { status: 500 });
+    return new NextResponse(message, {
+      status: 500,
+      headers: NO_STORE_HEADERS,
+    });
   }
 }
