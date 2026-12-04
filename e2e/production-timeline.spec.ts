@@ -163,12 +163,22 @@ test.describe("Calendar-Driven Production Timeline", () => {
         ).toBeVisible();
       }
 
-      const verticalBounds = await page.evaluate(() => ({
-        scrollHeight: document.documentElement.scrollHeight,
-        bodyHeight: Math.ceil(document.body.getBoundingClientRect().height),
-      }));
+      const verticalBounds = await page.evaluate(() => {
+        const boardScroll = document.querySelector(
+          '[data-testid="timeline-board-scroll"]'
+        );
+        return {
+          scrollHeight: document.documentElement.scrollHeight,
+          bodyHeight: Math.ceil(document.body.getBoundingClientRect().height),
+          boardScrollWidth: boardScroll?.scrollWidth ?? 0,
+          boardClientWidth: boardScroll?.clientWidth ?? 0,
+        };
+      });
       expect(verticalBounds.scrollHeight).toBeLessThanOrEqual(
         verticalBounds.bodyHeight + 8
+      );
+      expect(verticalBounds.boardScrollWidth).toBeLessThanOrEqual(
+        verticalBounds.boardClientWidth
       );
 
       // Verify service pill toggle & incomplete delivery confirmation when at least 1 active card has unfinished services

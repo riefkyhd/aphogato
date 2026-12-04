@@ -61,33 +61,29 @@ function DroppableStageColumn({
       data-testid={`timeline-col-${stage}`}
       aria-label={`${label} column`}
       className={cn(
-        "flex w-[268px] xl:w-[274px] shrink-0 flex-col border border-border bg-bg-primary/40 transition-colors",
-        "max-h-[calc(100dvh-16rem)]",
+        "flex min-w-0 flex-col border border-border bg-bg-primary/40 transition-colors",
         isOver && "border-text-primary/70 bg-bg-elevated/40"
       )}
     >
-      <header className="shrink-0 border-b border-border px-3 py-3">
+      <header title={hint} className="shrink-0 border-b border-border px-2.5 py-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] uppercase tracking-label text-text-primary font-medium">
+          <h2 className="text-[11px] uppercase tracking-label text-text-primary font-medium truncate">
             {label}
           </h2>
           <span
             className={cn(
-              "text-[11px] tabular-nums px-1.5 py-0.5 border",
+              "text-[10px] tabular-nums px-1.5 py-0.5 border shrink-0 leading-none",
               accentClass
             )}
           >
             {events.length}
           </span>
         </div>
-        <p className="mt-1 text-[10px] text-text-muted leading-relaxed line-clamp-2">
-          {hint}
-        </p>
       </header>
 
-      <ul className="relative flex-1 overflow-y-auto p-2 space-y-2 min-h-[8rem]">
+      <ul className="relative flex-1 p-1.5 space-y-1.5 min-h-[6rem]">
         {events.length === 0 ? (
-          <li className="px-2 py-8 text-center text-[11px] text-text-muted">
+          <li className="px-2 py-5 text-center text-[10px] text-text-muted">
             Drop a shoot here
           </li>
         ) : (
@@ -246,10 +242,10 @@ export function ProductionTimelineView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Filter Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FILTER_OPTIONS.map((opt) => {
             const active = activeFilterId === opt.id;
             return (
@@ -262,7 +258,7 @@ export function ProductionTimelineView({
                   setPendingOnly(opt.pendingOnly);
                 }}
                 className={cn(
-                  "min-h-[44px] sm:min-h-[34px] px-3 py-1.5 border text-[11px] uppercase tracking-label transition-colors rounded-[2px]",
+                  "min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1 border text-[11px] sm:text-[10px] uppercase tracking-label transition-colors rounded-[2px]",
                   active
                     ? "border-text-primary bg-text-primary text-bg-primary font-medium"
                     : "border-border bg-bg-secondary text-text-secondary hover:text-text-primary hover:border-border-hover"
@@ -274,8 +270,8 @@ export function ProductionTimelineView({
           })}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative min-w-0 sm:w-56">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative min-w-0 sm:w-52">
             <Search
               className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted pointer-events-none"
               aria-hidden
@@ -286,7 +282,7 @@ export function ProductionTimelineView({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search client or shoot..."
               aria-label="Search timeline shoots"
-              className="w-full h-11 sm:h-9 pl-8 pr-8 text-[13px] sm:text-[12px] bg-bg-secondary border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent rounded-[2px]"
+              className="w-full h-11 sm:h-8 pl-8 pr-8 text-[13px] sm:text-[12px] bg-bg-secondary border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent rounded-[2px]"
             />
             {query ? (
               <button
@@ -300,7 +296,7 @@ export function ProductionTimelineView({
             ) : null}
           </div>
 
-          <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-[11px] uppercase tracking-label text-text-secondary cursor-pointer shrink-0 select-none">
+          <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-[10px] uppercase tracking-label text-text-secondary cursor-pointer shrink-0 select-none">
             <input
               type="checkbox"
               checked={hideOldDelivered}
@@ -382,13 +378,13 @@ export function ProductionTimelineView({
             onDragEnd={handleDragEnd}
             onDragCancel={() => setActiveDragId(null)}
           >
-            <div className="overflow-x-auto pb-4">
-              <div className="flex gap-3 w-max min-w-full justify-center items-start">
+            <div data-testid="timeline-board-scroll" className="overflow-x-auto pb-2">
+              <div className="grid grid-cols-5 gap-2 xl:gap-2.5 min-w-[760px] lg:min-w-0 items-start">
                 {PRODUCTION_STAGES.map((col) => (
                   <DroppableStageColumn
                     key={col.stage}
                     stage={col.stage}
-                    label={col.label}
+                    label={col.shortLabel}
                     hint={col.hint}
                     accentClass={col.accentClass}
                     events={grouped[col.stage]}
@@ -404,7 +400,7 @@ export function ProductionTimelineView({
             </div>
             <DragOverlay>
               {activeDragEvent ? (
-                <div className="w-[268px] rotate-[-1deg]">
+                <div className="w-[216px] rotate-[-1deg]">
                   <ProductionTicketCard
                     event={activeDragEvent}
                     stage={deriveProductionStage(activeDragEvent)}

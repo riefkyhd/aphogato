@@ -1,6 +1,6 @@
 "use client";
 
-import { format, isToday, parseISO } from "date-fns";
+import { format, isSameMonth, isToday, parseISO } from "date-fns";
 import { CalendarPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatEventTimeRange } from "@/lib/calendar/calendarHelpers";
@@ -34,25 +34,50 @@ function ListColumnHeader() {
 
 export function CalendarListView({
   events,
+  currentMonth,
   onEventClick,
   onCreateEvent,
 }: {
   events: CalendarEvent[];
+  currentMonth?: Date;
   onEventClick: (event: CalendarEvent) => void;
   onCreateEvent?: () => void;
 }) {
-  const groups = groupByMonth(events);
+  const visibleEvents = currentMonth
+    ? events
+        .filter((ev) => {
+          try {
+            const parsed = parseISO(ev.shoot_date);
+            return !Number.isNaN(parsed.getTime()) && isSameMonth(parsed, currentMonth);
+          } catch {
+            return false;
+          }
+        })
+        .sort((a, b) => {
+          const dateCmp = a.shoot_date.localeCompare(b.shoot_date);
+          if (dateCmp !== 0) return dateCmp;
+          return (a.shoot_time ?? "").localeCompare(b.shoot_time ?? "");
+        })
+    : events;
 
-  if (events.length === 0) {
+  const groups = groupByMonth(visibleEvents);
+
+  if (visibleEvents.length === 0) {
     return (
       <div className="px-4 py-12 text-center">
         <CalendarPlus
           className="h-8 w-8 mx-auto text-text-muted mb-3"
           aria-hidden
         />
-        <p className="text-[14px] text-text-primary">No events yet</p>
+        <p className="text-[14px] text-text-primary">
+          {currentMonth
+            ? `No events in ${format(currentMonth, "MMMM yyyy")}`
+            : "No events yet"}
+        </p>
         <p className="mt-2 text-[13px] text-text-secondary max-w-sm mx-auto">
-          Add your first shoot so it shows up here and on Home.
+          {currentMonth
+            ? "Add a shoot for this month or switch months above."
+            : "Add your first shoot so it shows up here and on Home."}
         </p>
         {onCreateEvent ? (
           <Button

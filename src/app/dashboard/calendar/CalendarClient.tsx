@@ -150,12 +150,14 @@ export function CalendarClient({
     [events]
   );
 
+  const isMonthScoped = view === "month" || view === "list";
+
   const exportEvents = useMemo(() => {
-    if (view === "list") return events;
+    if (!isMonthScoped) return events;
     return events.filter((e) =>
       isSameMonth(parseISO(e.shoot_date), currentMonth)
     );
-  }, [events, view, currentMonth]);
+  }, [events, isMonthScoped, currentMonth]);
 
   const handleExportExcel = useCallback(async () => {
     if (exportEvents.length === 0) {
@@ -168,14 +170,12 @@ export function CalendarClient({
         "@/lib/calendar/exportCalendarExcel"
       );
       await exportCalendarExcel(exportEvents, {
-        title:
-          view === "month"
-            ? `Shoot Schedule • ${format(currentMonth, "MMMM yyyy")}`
-            : "Shoot Schedule • All Events",
-        filename:
-          view === "month"
-            ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.xlsx`
-            : `shoot-schedule-all-${format(new Date(), "yyyy-MM-dd")}.xlsx`,
+        title: isMonthScoped
+          ? `Shoot Schedule • ${format(currentMonth, "MMMM yyyy")}`
+          : "Shoot Schedule • All Events",
+        filename: isMonthScoped
+          ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.xlsx`
+          : `shoot-schedule-all-${format(new Date(), "yyyy-MM-dd")}.xlsx`,
       });
       toast.success("Excel schedule downloaded");
     } catch (err) {
@@ -183,7 +183,7 @@ export function CalendarClient({
     } finally {
       setExportingExcel(false);
     }
-  }, [exportEvents, view, currentMonth]);
+  }, [exportEvents, isMonthScoped, currentMonth]);
 
   const panelFinanceRequestId = useRef(0);
 
@@ -771,14 +771,12 @@ export function CalendarClient({
               }
               setExporting(true);
               void exportCalendarListPdf(exportEvents, {
-                title:
-                  view === "month"
-                    ? `Shoot schedule • ${format(currentMonth, "MMMM yyyy")}`
-                    : "Shoot schedule • all events",
-                filename:
-                  view === "month"
-                    ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.pdf`
-                    : undefined,
+                title: isMonthScoped
+                  ? `Shoot schedule • ${format(currentMonth, "MMMM yyyy")}`
+                  : "Shoot schedule • all events",
+                filename: isMonthScoped
+                  ? `shoot-schedule-${format(currentMonth, "yyyy-MM")}.pdf`
+                  : undefined,
               })
                 .then(() => toast.success("Schedule PDF downloaded"))
                 .catch((err) =>
@@ -836,31 +834,35 @@ export function CalendarClient({
         </PageToolbarActions>
       </div>
 
-      <div className="mb-4 rounded-sm border border-border bg-bg-secondary px-3 py-2.5 sm:px-4">
-        <div className="flex gap-2 text-[12px] text-text-secondary leading-relaxed">
-          <Info className="h-4 w-4 shrink-0 text-text-muted mt-0.5" aria-hidden />
-          <p>
-            <span className="text-text-primary font-medium">Export PDF</span>{" "}
-            saves the list view as a printable schedule (
-            {view === "month" ? "current month" : "all events"}).{" "}
-            {isGoogleConnected ? (
-              <>
-                <span className="text-text-primary font-medium">Sync all</span>{" "}
-                pushes shoots to Google Calendar for phone reminders.
-              </>
-            ) : (
-              <>
-                Use Connect Google to sync shoots to your phone calendar.
-              </>
-            )}
-          </p>
+      {view !== "timeline" ? (
+        <div className="mb-4 rounded-sm border border-border bg-bg-secondary px-3 py-2.5 sm:px-4">
+          <div className="flex gap-2 text-[12px] text-text-secondary leading-relaxed">
+            <Info className="h-4 w-4 shrink-0 text-text-muted mt-0.5" aria-hidden />
+            <p>
+              <span className="text-text-primary font-medium">Export PDF</span>{" "}
+              saves the list view as a printable schedule (
+              {isMonthScoped ? "current month" : "all events"}).{" "}
+              {isGoogleConnected ? (
+                <>
+                  <span className="text-text-primary font-medium">Sync all</span>{" "}
+                  pushes shoots to Google Calendar for phone reminders.
+                </>
+              ) : (
+                <>
+                  Use Connect Google to sync shoots to your phone calendar.
+                </>
+              )}
+            </p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div
         className={cn(
-          "flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 mb-4 border-b border-border pb-4",
-          view === "timeline" ? "sm:justify-end" : "justify-between"
+          "flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 border-b border-border",
+          view === "timeline"
+            ? "sm:justify-end mb-3 pb-3"
+            : "justify-between mb-4 pb-4"
         )}
       >
         {view !== "timeline" ? (
@@ -888,24 +890,22 @@ export function CalendarClient({
                 <ChevronRight className="h-5 w-5" />
               </button>
             </Tooltip>
-            {view === "month" && (
-              <Tooltip label="Jump to current month">
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth(startOfMonth(new Date()))}
-                  disabled={viewingTodayMonth}
-                  className={cn(
-                    "ml-1 px-2.5 py-1 text-[11px] uppercase tracking-label border border-border transition-colors",
-                    viewingTodayMonth
-                      ? "text-text-muted opacity-50 cursor-default"
-                      : "text-text-secondary hover:text-text-primary hover:bg-bg-elevated"
-                  )}
-                  aria-label="Go to today"
-                >
-                  Today
-                </button>
-              </Tooltip>
-            )}
+            <Tooltip label="Jump to current month">
+              <button
+                type="button"
+                onClick={() => setCurrentMonth(startOfMonth(new Date()))}
+                disabled={viewingTodayMonth}
+                className={cn(
+                  "ml-1 px-2.5 py-1 text-[11px] uppercase tracking-label border border-border transition-colors",
+                  viewingTodayMonth
+                    ? "text-text-muted opacity-50 cursor-default"
+                    : "text-text-secondary hover:text-text-primary hover:bg-bg-elevated"
+                )}
+                aria-label="Go to today"
+              >
+                Today
+              </button>
+            </Tooltip>
           </div>
         ) : null}
         <SegmentedControl<ViewMode>
@@ -933,6 +933,7 @@ export function CalendarClient({
           ) : view === "list" ? (
             <CalendarListView
               events={events}
+              currentMonth={currentMonth}
               onEventClick={openEvent}
               onCreateEvent={() => openNewEvent()}
             />
