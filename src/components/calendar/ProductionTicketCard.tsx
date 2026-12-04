@@ -79,7 +79,7 @@ export function ProductionTicketCard({
       {...(enableDrag && !isOverlay ? attributes : {})}
       {...(enableDrag && !isOverlay ? listeners : {})}
       className={cn(
-        "border border-border bg-bg-secondary p-3.5 space-y-3 transition-[opacity,border-color,box-shadow] duration-150",
+        "relative border border-border bg-bg-secondary p-3.5 space-y-3 transition-[opacity,border-color,box-shadow] duration-150",
         enableDrag &&
           !isOverlay &&
           !isUpdating &&

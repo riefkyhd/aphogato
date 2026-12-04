@@ -85,7 +85,7 @@ function DroppableStageColumn({
         </p>
       </header>
 
-      <ul className="flex-1 overflow-y-auto p-2 space-y-2 min-h-[8rem]">
+      <ul className="relative flex-1 overflow-y-auto p-2 space-y-2 min-h-[8rem]">
         {events.length === 0 ? (
           <li className="px-2 py-8 text-center text-[11px] text-text-muted">
             Drop a shoot here

@@ -163,6 +163,14 @@ test.describe("Calendar-Driven Production Timeline", () => {
         ).toBeVisible();
       }
 
+      const verticalBounds = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        bodyHeight: Math.ceil(document.body.getBoundingClientRect().height),
+      }));
+      expect(verticalBounds.scrollHeight).toBeLessThanOrEqual(
+        verticalBounds.bodyHeight + 8
+      );
+
       // Verify service pill toggle & incomplete delivery confirmation when at least 1 active card has unfinished services
       const nonDeliveredCard = page
         .locator(
