@@ -1,4 +1,4 @@
-export type CalendarViewMode = "month" | "list";
+export type CalendarViewMode = "month" | "list" | "timeline";
 export type PhotoViewMode = "grid" | "list";
 export type PinSessionTimeoutMinutes = 15 | 30 | 60;
 

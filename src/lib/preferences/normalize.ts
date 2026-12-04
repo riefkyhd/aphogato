@@ -15,7 +15,9 @@ function normalizePhotoView(value: unknown): PhotoViewMode {
 }
 
 function normalizeCalendarView(value: unknown): CalendarViewMode {
-  return value === "list" ? "list" : "month";
+  if (value === "list") return "list";
+  if (value === "timeline") return "timeline";
+  return "month";
 }
 
 function normalizePinTimeout(value: unknown): PinSessionTimeoutMinutes {

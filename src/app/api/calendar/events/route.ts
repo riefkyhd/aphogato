@@ -66,6 +66,9 @@ export async function POST(request: Request) {
     error &&
     (error.message?.includes("services") ||
       error.message?.includes("payment_status") ||
+      error.message?.includes("production_stage") ||
+      error.message?.includes("service_progress") ||
+      error.message?.includes("stage_updated_at") ||
       error.message?.includes("schema cache") ||
       error.code === "PGRST204" ||
       error.code === "42703")
@@ -73,6 +76,9 @@ export async function POST(request: Request) {
     const fallbackData = { ...parsed.data };
     delete (fallbackData as Record<string, unknown>).services;
     delete (fallbackData as Record<string, unknown>).payment_status;
+    delete (fallbackData as Record<string, unknown>).production_stage;
+    delete (fallbackData as Record<string, unknown>).service_progress;
+    delete (fallbackData as Record<string, unknown>).stage_updated_at;
 
     const retry = await supabase
       .from("events")

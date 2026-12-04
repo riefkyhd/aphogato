@@ -123,6 +123,7 @@ export function PreferencesSettings() {
             options={[
               { value: "month", label: "Month" },
               { value: "list", label: "List" },
+              { value: "timeline", label: "Timeline" },
             ]}
             disabled={saving}
             onChange={(value) =>

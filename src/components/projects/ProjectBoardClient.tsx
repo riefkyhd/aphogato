@@ -1,13 +1,11 @@
 "use client";
 
-import { Images } from "lucide-react";
+import { ArrowRight, Images } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { markProjectsStatusDirty } from "@/lib/projects/invalidateProjectsViews";
-import { DashboardMain } from "@/components/layout/DashboardShell";
 import { ProjectBoardColumn } from "@/components/projects/ProjectBoardColumn";
-import { ProjectsPageHeader } from "@/components/projects/ProjectsPageHeader";
 import {
   MediaLoadStatusProvider,
   useMediaLoadFailedCount,
@@ -152,11 +150,24 @@ export function ProjectBoardClient({
     : BOARD_COLUMNS;
 
   return (
-    <DashboardMain className="flex flex-col min-h-[calc(100dvh-8.5rem)] lg:min-h-[calc(100dvh-3.5rem)]">
-      <ProjectsPageHeader title="Pipeline" />
-
+    <div className="flex flex-col flex-1 min-h-0">
       <MediaLoadStatusProvider>
         <BoardStorageBanner />
+
+        {FEATURES.calendar ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border border-border bg-bg-secondary px-3 py-2.5 text-[12px] text-text-secondary">
+            <span>
+              Tracking shoots before creating a gallery?
+            </span>
+            <Link
+              href="/dashboard/calendar?view=timeline"
+              className="inline-flex items-center gap-1 text-[11px] uppercase tracking-label text-text-primary hover:underline underline-offset-2"
+            >
+              <span>Open Production Timeline</span>
+              <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+            </Link>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <p className="text-[12px] text-text-secondary max-w-xl">
@@ -220,6 +231,6 @@ export function ProjectBoardClient({
           </div>
         )}
       </MediaLoadStatusProvider>
-    </DashboardMain>
+    </div>
   );
 }

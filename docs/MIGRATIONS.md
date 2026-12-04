@@ -45,6 +45,7 @@ filename-sort order. To keep ordering unambiguous:
 | 0029 | `0029_multi_currency_support.sql` | Multi-currency support for quotations, invoices, income snapshots, and rate cache |
 | 0030 | `0030_quotation_payment_terms.sql` | Quotation payment terms: split (50% down payment) vs full (full payment on invoice) |
 | 0031 | `0031_service_tags_and_payment_status.sql` | Modular service tags (photography, videography) & 1-click payment status tracking |
+| 0032 | `0032_event_production_timeline.sql` | Production timeline stage, per-service completion progress, and stage aging timestamp on events |
 
 ## Note on the `0026_photo_perceptual_hash.sql` rename
 

@@ -20,6 +20,7 @@ import { CalendarMonthGrid } from "@/components/calendar/CalendarMonthGrid";
 import { ConnectGoogleCalendarButton } from "@/components/calendar/ConnectGoogleCalendarButton";
 import { DeleteEventDialog } from "@/components/calendar/DeleteEventDialog";
 import { ExportSocialModal } from "@/components/calendar/ExportSocialModal";
+import { ProductionTimelineView } from "@/components/calendar/ProductionTimelineView";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import {
   EventDetailPanel,
@@ -30,10 +31,21 @@ import {
   type PaymentStatus,
 } from "@/lib/calendar/serviceTags";
 import {
+  PRODUCTION_STAGES,
+  deriveProductionStage,
+  getEventServiceKeys,
+  getServiceCompletionSummary,
+  mapStageToEventStatus,
+  markAllServicesDone,
+  shouldConfirmIncompleteDelivery,
+  toggleServiceProgress,
+} from "@/lib/calendar/productionTimeline";
+import {
   EventFormModal,
   type EventFormPrefill,
 } from "@/components/calendar/EventFormModal";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   PageToolbarActions,
   toolbarButtonClass,
@@ -44,10 +56,15 @@ import { exportCalendarListPdf } from "@/lib/calendar/exportCalendarListPdf";
 import type { FinanceEventOption } from "@/lib/finance/financeOptions";
 import { parseMoneyInput } from "@/lib/finance/formatMoney";
 import { normalizeExpense, normalizeIncome } from "@/lib/finance/normalize";
-import type { CalendarEvent, ExpenseEntry, IncomeEntry } from "@/lib/types";
+import type {
+  CalendarEvent,
+  ExpenseEntry,
+  IncomeEntry,
+  ProductionStage,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type ViewMode = "month" | "list";
+type ViewMode = "month" | "list" | "timeline";
 
 export function CalendarClient({
   initialEvents,
@@ -75,16 +92,38 @@ export function CalendarClient({
   >({});
   const [panelExpenses, setPanelExpenses] = useState<ExpenseEntry[]>([]);
   const [panelFinanceLoading, setPanelFinanceLoading] = useState(false);
-  const [view, setView] = useState<ViewMode>("month");
-  const [viewInitialized, setViewInitialized] = useState(false);
+  const queryViewParam = searchParams.get("view");
+  const initialParamView: ViewMode | null =
+    queryViewParam === "timeline" ||
+    queryViewParam === "list" ||
+    queryViewParam === "month"
+      ? queryViewParam
+      : null;
+
+  const [view, setView] = useState<ViewMode>(initialParamView ?? "month");
+  const [viewInitialized, setViewInitialized] = useState(
+    Boolean(initialParamView)
+  );
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
 
   useEffect(() => {
-    if (prefsLoaded && !viewInitialized) {
+    if (initialParamView) {
+      setView(initialParamView);
+      setViewInitialized(true);
+    }
+  }, [initialParamView]);
+
+  useEffect(() => {
+    if (!initialParamView && prefsLoaded && !viewInitialized) {
       setView(preferences.defaultCalendarView);
       setViewInitialized(true);
     }
-  }, [prefsLoaded, preferences.defaultCalendarView, viewInitialized]);
+  }, [
+    initialParamView,
+    prefsLoaded,
+    preferences.defaultCalendarView,
+    viewInitialized,
+  ]);
   const [panelEvent, setPanelEvent] = useState<CalendarEvent | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
@@ -97,6 +136,12 @@ export function CalendarClient({
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [productionUpdatingId, setProductionUpdatingId] = useState<
+    string | null
+  >(null);
+  const [pendingDeliveryEvent, setPendingDeliveryEvent] =
+    useState<CalendarEvent | null>(null);
+  const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
   const panelOpen = Boolean(panelEvent);
   const viewingTodayMonth = isSameMonth(currentMonth, new Date());
@@ -410,6 +455,173 @@ export function CalendarClient({
     [panelEvent]
   );
 
+  const executeProductionPatch = useCallback(
+    async (
+      targetEvent: CalendarEvent,
+      patch: {
+        production_stage?: ProductionStage;
+        toggle_service?: { service: string; done: boolean };
+        mark_all_services_done?: boolean;
+        services?: string[];
+      }
+    ) => {
+      const previous = targetEvent;
+      const nowIso = new Date().toISOString();
+
+      let nextServices = targetEvent.services;
+      if (patch.services !== undefined) {
+        nextServices = patch.services;
+      }
+
+      let nextProgress = targetEvent.service_progress ?? {};
+      if (patch.toggle_service) {
+        nextProgress = toggleServiceProgress(
+          nextProgress,
+          patch.toggle_service.service,
+          patch.toggle_service.done,
+          nowIso
+        );
+      }
+      if (patch.mark_all_services_done) {
+        nextProgress = markAllServicesDone(
+          nextProgress,
+          getEventServiceKeys({ services: nextServices }),
+          nowIso
+        );
+      }
+
+      const nextStage = patch.production_stage;
+      const optimistic: CalendarEvent = {
+        ...targetEvent,
+        services: nextServices,
+        service_progress: nextProgress,
+        ...(nextStage
+          ? {
+              production_stage: nextStage,
+              stage_updated_at: nowIso,
+              status:
+                (targetEvent.status as string) === "cancelled"
+                  ? targetEvent.status
+                  : mapStageToEventStatus(nextStage),
+            }
+          : {}),
+      };
+
+      setProductionUpdatingId(targetEvent.id);
+      setEvents((prev) =>
+        prev.map((e) => (e.id === targetEvent.id ? optimistic : e))
+      );
+      setPanelEvent((p) => (p?.id === targetEvent.id ? optimistic : p));
+
+      try {
+        const res = await fetch(
+          `/api/calendar/events/${targetEvent.id}/production`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+          }
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json.error ?? "Failed to update production state");
+        }
+        const updated = json as CalendarEvent;
+        setEvents((prev) =>
+          prev.map((e) => (e.id === updated.id ? updated : e))
+        );
+        setPanelEvent((p) => (p?.id === updated.id ? updated : p));
+
+        if (patch.production_stage) {
+          const label =
+            PRODUCTION_STAGES.find((s) => s.stage === patch.production_stage)
+              ?.shortLabel ?? patch.production_stage;
+          toast.success(`Moved to ${label}`);
+        } else if (patch.toggle_service?.done) {
+          const summary = getServiceCompletionSummary(updated);
+          const stage = deriveProductionStage(updated);
+          if (
+            summary.totalCount > 0 &&
+            summary.allDone &&
+            (stage === "editing" || stage === "review")
+          ) {
+            toast.success("All deliverables complete", {
+              action: {
+                label: "Deliver",
+                onClick: () => {
+                  void executeProductionPatch(updated, {
+                    production_stage: "delivered",
+                  });
+                },
+              },
+            });
+          }
+        } else if (patch.services) {
+          toast.success("Service tags updated");
+        }
+      } catch (err) {
+        setEvents((prev) =>
+          prev.map((e) => (e.id === previous.id ? previous : e))
+        );
+        setPanelEvent((p) => (p?.id === previous.id ? previous : p));
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Failed to update production state"
+        );
+      } finally {
+        setProductionUpdatingId(null);
+      }
+    },
+    []
+  );
+
+  const handleToggleService = useCallback(
+    (targetEvent: CalendarEvent, serviceKey: string, nextDone: boolean) => {
+      void executeProductionPatch(targetEvent, {
+        toggle_service: { service: serviceKey, done: nextDone },
+      });
+    },
+    [executeProductionPatch]
+  );
+
+  const handleAssignService = useCallback(
+    (targetEvent: CalendarEvent, serviceKey: string) => {
+      const existing = getEventServiceKeys(targetEvent);
+      const next = Array.from(new Set([...existing, serviceKey]));
+      void executeProductionPatch(targetEvent, { services: next });
+    },
+    [executeProductionPatch]
+  );
+
+  const handleMoveProductionStage = useCallback(
+    (targetEvent: CalendarEvent, targetStage: ProductionStage) => {
+      const check = shouldConfirmIncompleteDelivery(targetEvent, targetStage);
+      if (check.needsConfirm) {
+        setPendingDeliveryEvent(targetEvent);
+        return;
+      }
+      void executeProductionPatch(targetEvent, {
+        production_stage: targetStage,
+      });
+    },
+    [executeProductionPatch]
+  );
+
+  const confirmIncompleteDelivery = useCallback(async () => {
+    if (!pendingDeliveryEvent) return;
+    setConfirmingDelivery(true);
+    try {
+      await executeProductionPatch(pendingDeliveryEvent, {
+        production_stage: "delivered",
+        mark_all_services_done: true,
+      });
+      setPendingDeliveryEvent(null);
+    } finally {
+      setConfirmingDelivery(false);
+    }
+  }, [executeProductionPatch, pendingDeliveryEvent]);
+
   const panelIncome = panelEvent
     ? incomeByEventId[panelEvent.id] ?? null
     : null;
@@ -645,55 +857,63 @@ export function CalendarClient({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4 border-b border-border pb-4">
-        <div className="flex items-center justify-center sm:justify-start gap-2">
-          <Tooltip label="Previous month">
-            <button
-              type="button"
-              onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-text-primary transition-colors"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-          </Tooltip>
-          <span className="text-[12px] sm:text-[13px] uppercase tracking-label text-text-primary min-w-0 sm:min-w-[140px] text-center px-1">
-            {format(currentMonth, "MMMM yyyy")}
-          </span>
-          <Tooltip label="Next month">
-            <button
-              type="button"
-              onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-text-primary transition-colors"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </Tooltip>
-          {view === "month" && (
-            <Tooltip label="Jump to current month">
+      <div
+        className={cn(
+          "flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 mb-4 border-b border-border pb-4",
+          view === "timeline" ? "sm:justify-end" : "justify-between"
+        )}
+      >
+        {view !== "timeline" ? (
+          <div className="flex items-center justify-center sm:justify-start gap-2">
+            <Tooltip label="Previous month">
               <button
                 type="button"
-                onClick={() => setCurrentMonth(startOfMonth(new Date()))}
-                disabled={viewingTodayMonth}
-                className={cn(
-                  "ml-1 px-2.5 py-1 text-[11px] uppercase tracking-label border border-border transition-colors",
-                  viewingTodayMonth
-                    ? "text-text-muted opacity-50 cursor-default"
-                    : "text-text-secondary hover:text-text-primary hover:bg-bg-elevated"
-                )}
-                aria-label="Go to today"
+                onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-text-primary transition-colors"
+                aria-label="Previous month"
               >
-                Today
+                <ChevronLeft className="h-5 w-5" />
               </button>
             </Tooltip>
-          )}
-        </div>
+            <span className="text-[12px] sm:text-[13px] uppercase tracking-label text-text-primary min-w-0 sm:min-w-[140px] text-center px-1">
+              {format(currentMonth, "MMMM yyyy")}
+            </span>
+            <Tooltip label="Next month">
+              <button
+                type="button"
+                onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-text-muted hover:text-text-primary transition-colors"
+                aria-label="Next month"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </Tooltip>
+            {view === "month" && (
+              <Tooltip label="Jump to current month">
+                <button
+                  type="button"
+                  onClick={() => setCurrentMonth(startOfMonth(new Date()))}
+                  disabled={viewingTodayMonth}
+                  className={cn(
+                    "ml-1 px-2.5 py-1 text-[11px] uppercase tracking-label border border-border transition-colors",
+                    viewingTodayMonth
+                      ? "text-text-muted opacity-50 cursor-default"
+                      : "text-text-secondary hover:text-text-primary hover:bg-bg-elevated"
+                  )}
+                  aria-label="Go to today"
+                >
+                  Today
+                </button>
+              </Tooltip>
+            )}
+          </div>
+        ) : null}
         <SegmentedControl<ViewMode>
           value={view}
           options={[
             { value: "month", label: "Month" },
             { value: "list", label: "List" },
+            { value: "timeline", label: "Timeline" },
           ]}
           onChange={setView}
           aria-label="Calendar view"
@@ -710,11 +930,21 @@ export function CalendarClient({
               onEventClick={openEvent}
               onDayClick={(date) => openNewEvent(date)}
             />
-          ) : (
+          ) : view === "list" ? (
             <CalendarListView
               events={events}
               onEventClick={openEvent}
               onCreateEvent={() => openNewEvent()}
+            />
+          ) : (
+            <ProductionTimelineView
+              events={events}
+              updatingId={productionUpdatingId}
+              onOpenDetail={openEvent}
+              onCreateEvent={() => openNewEvent()}
+              onToggleService={handleToggleService}
+              onAssignService={handleAssignService}
+              onMoveStage={handleMoveProductionStage}
             />
           )}
         </div>
@@ -730,12 +960,44 @@ export function CalendarClient({
           financeProjects={projects}
           onExpensesChanged={() => void refreshExpenses()}
           onPaymentStatusChange={handlePaymentStatusChange}
+          productionUpdating={
+            Boolean(panelEvent && productionUpdatingId === panelEvent.id)
+          }
+          onMoveStage={handleMoveProductionStage}
+          onToggleService={handleToggleService}
+          onAssignService={handleAssignService}
           open={panelOpen}
           onEdit={openEditEvent}
           onDelete={requestDelete}
           onClose={closePanel}
         />
       </div>
+
+      <ConfirmDialog
+        open={pendingDeliveryEvent !== null}
+        title="Unfinished deliverables"
+        description={
+          pendingDeliveryEvent
+            ? (() => {
+                const { missingLabels } = shouldConfirmIncompleteDelivery(
+                  pendingDeliveryEvent,
+                  "delivered"
+                );
+                const list = missingLabels.join(", ");
+                const verb = missingLabels.length === 1 ? "is" : "are";
+                return `${list} ${verb} still unchecked. Mark all services as done and move to Delivered?`;
+              })()
+            : ""
+        }
+        confirmLabel={
+          confirmingDelivery ? "Delivering…" : "Mark All Done & Deliver"
+        }
+        confirming={confirmingDelivery}
+        onClose={() => {
+          if (!confirmingDelivery) setPendingDeliveryEvent(null);
+        }}
+        onConfirm={() => void confirmIncompleteDelivery()}
+      />
 
       <EventFormModal
         open={modalOpen}

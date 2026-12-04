@@ -56,7 +56,7 @@ export default defineConfig({
         storageState: AUTH_STORAGE_FILE,
       },
       dependencies: ["setup"],
-      testMatch: /desktop-nav\.spec\.ts|privacy-and-print\.spec\.ts/,
+      testMatch: /desktop-nav\.spec\.ts|privacy-and-print\.spec\.ts|production-timeline\.spec\.ts/,
     },
     {
       name: "mobile-chromium",
@@ -68,7 +68,7 @@ export default defineConfig({
         storageState: AUTH_STORAGE_FILE,
       },
       dependencies: ["setup"],
-      testMatch: /mobile-nav\.spec\.ts/,
+      testMatch: /mobile-nav\.spec\.ts|production-timeline\.spec\.ts/,
     },
     {
       name: "mobile-webkit",
@@ -80,7 +80,7 @@ export default defineConfig({
         storageState: AUTH_STORAGE_FILE,
       },
       dependencies: ["setup"],
-      testMatch: /mobile-nav\.spec\.ts/,
+      testMatch: /mobile-nav\.spec\.ts|production-timeline\.spec\.ts/,
     },
   ],
   webServer: {

@@ -9,6 +9,7 @@ import {
   normalizePaymentStatus,
   normalizeServices,
 } from "@/lib/calendar/serviceTags";
+import { deriveProductionStage } from "@/lib/calendar/productionTimeline";
 import type { CalendarEvent, EventStatus, ShootType } from "@/lib/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,6 +99,13 @@ export function parseEventInsertBody(body: Record<string, unknown>): {
           : null,
       services: normalizeServices(body.services),
       payment_status: normalizePaymentStatus(body.payment_status),
+      production_stage: deriveProductionStage({
+        production_stage: null,
+        status,
+        shoot_date,
+      }),
+      service_progress: {},
+      stage_updated_at: new Date().toISOString(),
     },
   };
 }

@@ -5,7 +5,18 @@ import { format, parseISO } from "date-fns";
 import { useTouchLike } from "@/hooks/useTouchLike";
 import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import { formatSyncedAgo } from "@/lib/calendar/parseSyncedAt";
-import { Eye, EyeOff, FileText, Plus, Receipt, X } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Circle,
+  Eye,
+  EyeOff,
+  FileText,
+  Plus,
+  Receipt,
+  Video,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { MaskedMoneyText } from "@/components/privacy/MaskedMoney";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
@@ -16,6 +27,12 @@ import { ServiceBadges } from "@/components/common/ServiceBadges";
 import { PaymentStatusBadge } from "@/components/common/PaymentStatusBadge";
 import { PaymentStatusButton } from "@/components/common/PaymentStatusButton";
 import type { PaymentStatus } from "@/lib/calendar/serviceTags";
+import {
+  PRODUCTION_STAGES,
+  deriveProductionStage,
+  getServiceCompletionSummary,
+  getStageAgingInfo,
+} from "@/lib/calendar/productionTimeline";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -29,7 +46,12 @@ import type {
 import { formatMoney } from "@/lib/finance/formatMoney";
 import { FEATURES } from "@/lib/features";
 import { sumExpenseAmounts } from "@/lib/finance/projectExpenses";
-import type { CalendarEvent, ExpenseEntry, IncomeEntry } from "@/lib/types";
+import type {
+  CalendarEvent,
+  ExpenseEntry,
+  IncomeEntry,
+  ProductionStage,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const DISMISS_DRAG_PX = 72;
@@ -59,6 +81,10 @@ export function EventDetailPanel({
   financeProjects,
   onExpensesChanged,
   onPaymentStatusChange,
+  productionUpdating = false,
+  onMoveStage,
+  onToggleService,
+  onAssignService,
   open,
   onEdit,
   onDelete,
@@ -75,6 +101,14 @@ export function EventDetailPanel({
   financeProjects: FinanceProjectOption[];
   onExpensesChanged: () => void;
   onPaymentStatusChange?: (next: PaymentStatus) => Promise<void> | void;
+  productionUpdating?: boolean;
+  onMoveStage?: (event: CalendarEvent, stage: ProductionStage) => void;
+  onToggleService?: (
+    event: CalendarEvent,
+    serviceKey: string,
+    nextDone: boolean
+  ) => void;
+  onAssignService?: (event: CalendarEvent, serviceKey: string) => void;
   open: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -297,7 +331,7 @@ export function EventDetailPanel({
     <>
       <div
         className={cn(
-          "fixed inset-0 z-30 bg-bg-primary/70 backdrop-blur-[2px]",
+          "fixed inset-0 z-[45] bg-bg-primary/70 backdrop-blur-[2px]",
           "max-md:top-0 md:top-[60px]",
           "transition-opacity duration-300 ease-out",
           open && event ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -307,8 +341,9 @@ export function EventDetailPanel({
       />
       <aside
         ref={panelRef}
+        data-testid="event-detail-panel"
         className={cn(
-          "fixed z-40 bg-bg-secondary border-border shadow-xl flex flex-col",
+          "fixed z-50 bg-bg-secondary border-border shadow-xl flex flex-col",
           "max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:max-h-[min(92dvh,calc(100dvh-3.5rem))] max-md:rounded-t-xl max-md:border-t",
           "md:right-0 md:top-[60px] md:bottom-0 md:w-full md:max-w-[380px] md:border-l",
           isDragging || dismissing
@@ -350,7 +385,7 @@ export function EventDetailPanel({
 
             <div
               ref={scrollRef}
-              className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 pb-4 sm:px-6 sm:pb-6"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6"
             >
               <dl className="space-y-4 text-[13px] pt-4">
                 {event.client_name && (
@@ -407,6 +442,144 @@ export function EventDetailPanel({
                     <EventStatusDot status={event.status} />
                   </dd>
                 </div>
+                {onMoveStage ? (
+                  <div data-no-panel-drag>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <dt className="text-[11px] uppercase tracking-label text-text-muted">
+                        Production stage
+                      </dt>
+                      {getStageAgingInfo(event) ? (
+                        <span
+                          className={cn(
+                            "text-[10px] uppercase tracking-label tabular-nums",
+                            getStageAgingInfo(event)?.isWarning
+                              ? "text-amber-300"
+                              : "text-text-muted"
+                          )}
+                        >
+                          {getStageAgingInfo(event)?.label}
+                        </span>
+                      ) : null}
+                    </div>
+                    <dd className="space-y-2.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {PRODUCTION_STAGES.map((stageOpt) => {
+                          const currentStage = deriveProductionStage(event);
+                          const active = currentStage === stageOpt.stage;
+                          return (
+                            <button
+                              key={stageOpt.stage}
+                              type="button"
+                              disabled={productionUpdating}
+                              aria-pressed={active}
+                              onClick={() => {
+                                if (!active) {
+                                  onMoveStage(event, stageOpt.stage);
+                                }
+                              }}
+                              className={cn(
+                                "min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-colors",
+                                active
+                                  ? "border-text-primary bg-text-primary text-bg-primary font-medium"
+                                  : "border-border bg-bg-primary/40 text-text-secondary hover:text-text-primary hover:border-border-hover"
+                              )}
+                            >
+                              {stageOpt.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {onToggleService ? (
+                        <div className="pt-2 border-t border-border/60">
+                          {(() => {
+                            const summary = getServiceCompletionSummary(event);
+                            if (summary.totalCount === 0) {
+                              return onAssignService ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10px] uppercase tracking-label text-text-muted mr-1">
+                                    Tag:
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={productionUpdating}
+                                    onClick={() =>
+                                      onAssignService(event, "photography")
+                                    }
+                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary"
+                                  >
+                                    <Plus className="h-3 w-3" aria-hidden />
+                                    Photo
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={productionUpdating}
+                                    onClick={() =>
+                                      onAssignService(event, "videography")
+                                    }
+                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary"
+                                  >
+                                    <Plus className="h-3 w-3" aria-hidden />
+                                    Video
+                                  </button>
+                                </div>
+                              ) : null;
+                            }
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {summary.items.map((item) => (
+                                  <button
+                                    key={item.key}
+                                    type="button"
+                                    disabled={productionUpdating}
+                                    aria-pressed={item.done}
+                                    onClick={() =>
+                                      onToggleService(
+                                        event,
+                                        item.key,
+                                        !item.done
+                                      )
+                                    }
+                                    className={cn(
+                                      "inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-colors",
+                                      item.done
+                                        ? "border-status-delivered/50 bg-status-delivered/15 text-status-delivered"
+                                        : "border-border bg-bg-primary/40 text-text-secondary hover:text-text-primary hover:border-border-hover"
+                                    )}
+                                  >
+                                    {item.key === "videography" ? (
+                                      <Video
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden
+                                      />
+                                    ) : (
+                                      <Camera
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden
+                                      />
+                                    )}
+                                    <span>{item.label}</span>
+                                    {item.done ? (
+                                      <Check
+                                        className="h-3 w-3 shrink-0"
+                                        aria-hidden
+                                      />
+                                    ) : (
+                                      <Circle
+                                        className="h-2.5 w-2.5 shrink-0 opacity-60"
+                                        aria-hidden
+                                      />
+                                    )}
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
                 {linkedProject && (
                   <div>
                     <dt className="text-[11px] uppercase tracking-label text-text-muted mb-1">

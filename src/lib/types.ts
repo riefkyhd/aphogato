@@ -44,6 +44,19 @@ export type ShootType =
   | "sport"
   | "other";
 export type EventStatus = "scheduled" | "shot" | "editing" | "delivered";
+export type ProductionStage =
+  | "booked"
+  | "shooting"
+  | "editing"
+  | "review"
+  | "delivered";
+
+export interface ServiceProgressEntry {
+  done: boolean;
+  done_at?: string | null;
+}
+
+export type ServiceProgressMap = Record<string, ServiceProgressEntry>;
 
 export interface CalendarEvent {
   id: string;
@@ -62,6 +75,9 @@ export interface CalendarEvent {
   created_at: string;
   services?: string[];
   payment_status?: import("@/lib/calendar/serviceTags").PaymentStatus;
+  production_stage?: ProductionStage | null;
+  service_progress?: ServiceProgressMap | null;
+  stage_updated_at?: string | null;
 }
 
 export interface IncomeEntry {
