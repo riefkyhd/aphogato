@@ -220,11 +220,18 @@ describe("productionTimeline", () => {
       production_stage: "delivered",
       stage_updated_at: "2026-10-15T00:00:00Z",
     });
+    const oldShootRecentlyUpdated = makeEvent({
+      id: "old-shoot-recent-update",
+      shoot_date: "2026-06-13",
+      production_stage: "delivered",
+      stage_updated_at: "2026-12-03T00:00:00Z",
+    });
 
     expect(isDeliveredOlderThanDays(oldDelivered, 30, now)).toBe(true);
+    expect(isDeliveredOlderThanDays(oldShootRecentlyUpdated, 30, now)).toBe(true);
 
     const visibleDefault = filterTimelineEvents(
-      [lastMonthEditing, photoDone, oldDelivered],
+      [lastMonthEditing, photoDone, oldDelivered, oldShootRecentlyUpdated],
       { hideOldDelivered: true, now }
     );
     expect(visibleDefault.map((e) => e.id)).toEqual(["last-month-edit", "photo-done"]);

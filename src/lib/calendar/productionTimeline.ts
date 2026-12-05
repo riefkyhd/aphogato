@@ -312,8 +312,8 @@ export function isDeliveredOlderThanDays(
   if (stage !== "delivered") return false;
 
   const refMs =
+    parseTimestampMs(event.shoot_date ? `${event.shoot_date}T00:00:00+07:00` : null) ??
     parseTimestampMs(event.stage_updated_at) ??
-    parseTimestampMs(event.shoot_date ? `${event.shoot_date}T00:00:00Z` : null) ??
     parseTimestampMs(event.created_at);
   if (refMs === null) return false;
 

@@ -14,15 +14,13 @@ export function usePrivacyLock(
   initialPinEnabled?: boolean,
   pathname?: string | null
 ) {
-  const { preferences, loaded: prefsLoaded, updatePreferences } =
-    useUserPreferencesContext();
+  const { preferences, loaded: prefsLoaded } = useUserPreferencesContext();
   const hasInitialPin = initialPinEnabled !== undefined;
   const [pinEnabled, setPinEnabled] = useState(initialPinEnabled ?? false);
   const [settingsLoaded, setSettingsLoaded] = useState(hasInitialPin);
   const [sessionUnlocked, setSessionUnlocked] = useState(false);
   const [moneyVisible, setMoneyVisible] = useState(false);
   const moneyVisibleHydrated = useRef(false);
-  const moneyVisibleSaveId = useRef(0);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -59,14 +57,17 @@ export function usePrivacyLock(
   useEffect(() => {
     if (!prefsLoaded || moneyVisibleHydrated.current) return;
     moneyVisibleHydrated.current = true;
-    setMoneyVisible(preferences.moneyVisibleByDefault);
-  }, [prefsLoaded, preferences.moneyVisibleByDefault]);
+    setMoneyVisible(pinEnabled ? false : preferences.moneyVisibleByDefault);
+  }, [prefsLoaded, preferences.moneyVisibleByDefault, pinEnabled]);
 
   useEffect(() => {
     if (!pinEnabled) return;
     const id = window.setInterval(() => {
       const valid = readSessionUnlock();
       setSessionUnlocked(valid);
+      if (!valid) {
+        setMoneyVisible(false);
+      }
     }, 60_000);
     return () => window.clearInterval(id);
   }, [pinEnabled]);
@@ -98,6 +99,8 @@ export function usePrivacyLock(
       }
       writeSessionUnlock();
       setSessionUnlocked(true);
+      moneyVisibleHydrated.current = true;
+      setMoneyVisible(false);
       setPinModalOpen(false);
       setPinError(null);
       modalOpenedPathRef.current = null;
@@ -174,21 +177,13 @@ export function usePrivacyLock(
 
   const toggleMoneyVisible = useCallback(() => {
     moneyVisibleHydrated.current = true;
-    setMoneyVisible((prev) => {
-      const next = !prev;
-      const saveId = ++moneyVisibleSaveId.current;
-      void updatePreferences({ moneyVisibleByDefault: next }).catch(() => {
-        if (saveId === moneyVisibleSaveId.current) {
-          setMoneyVisible(prev);
-        }
-      });
-      return next;
-    });
-  }, [updatePreferences]);
+    setMoneyVisible((prev) => !prev);
+  }, []);
 
   const lockSession = useCallback(() => {
     clearSessionUnlock();
     setSessionUnlocked(false);
+    setMoneyVisible(false);
   }, []);
 
   const state = useMemo(
