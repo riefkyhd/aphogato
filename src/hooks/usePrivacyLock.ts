@@ -10,7 +10,10 @@ import {
 
 type PrivacySettings = { pinEnabled: boolean };
 
-export function usePrivacyLock(initialPinEnabled?: boolean) {
+export function usePrivacyLock(
+  initialPinEnabled?: boolean,
+  pathname?: string | null
+) {
   const { preferences, loaded: prefsLoaded, updatePreferences } =
     useUserPreferencesContext();
   const hasInitialPin = initialPinEnabled !== undefined;
@@ -25,6 +28,9 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
   const [verifying, setVerifying] = useState(false);
   const verifyingRef = useRef(false);
   const pendingActionRef = useRef<(() => void) | null>(null);
+  const pathnameRef = useRef(pathname ?? null);
+  pathnameRef.current = pathname ?? null;
+  const modalOpenedPathRef = useRef<string | null>(null);
   const [pinModalTitle, setPinModalTitle] = useState("Enter PIN");
   const [pinModalDescription, setPinModalDescription] = useState(
     "Enter your privacy PIN to continue."
@@ -72,6 +78,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
     setPinModalOpen(false);
     setPinError(null);
     pendingActionRef.current = null;
+    modalOpenedPathRef.current = null;
   }, []);
 
   const verifyPin = useCallback(async (pin: string) => {
@@ -93,6 +100,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       setSessionUnlocked(true);
       setPinModalOpen(false);
       setPinError(null);
+      modalOpenedPathRef.current = null;
       return true;
     } catch {
       setPinError("Failed to verify PIN");
@@ -112,6 +120,7 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       );
       setPinError(null);
       pendingActionRef.current = null;
+      modalOpenedPathRef.current = pathnameRef.current;
       setPinModalOpen(true);
     },
     []
@@ -144,10 +153,24 @@ export function usePrivacyLock(initialPinEnabled?: boolean) {
       );
       setPinError(null);
       pendingActionRef.current = action;
+      modalOpenedPathRef.current = pathnameRef.current;
       setPinModalOpen(true);
     },
     [pinEnabled, sessionUnlocked]
   );
+
+  useEffect(() => {
+    if (!pinModalOpen) return;
+    const currentPath = pathname ?? null;
+    if (modalOpenedPathRef.current !== currentPath) {
+      verifyingRef.current = false;
+      setVerifying(false);
+      setPinModalOpen(false);
+      setPinError(null);
+      pendingActionRef.current = null;
+      modalOpenedPathRef.current = null;
+    }
+  }, [pathname, pinModalOpen]);
 
   const toggleMoneyVisible = useCallback(() => {
     moneyVisibleHydrated.current = true;

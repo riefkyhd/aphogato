@@ -77,6 +77,13 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
         .filter({ hasText: /unlock quotations/i })
     ).toBeVisible();
 
+    // Navigating via sidebar to another route closes the previous page's PinModal
+    await sidebar.getByRole("link", { name: /schedule|calendar/i }).click();
+    await page.waitForURL(/\/dashboard\/calendar$/);
+    await expect(
+      page.locator('div[role="dialog"][aria-labelledby="pin-modal-title"]')
+    ).toHaveCount(0);
+
     // Mobile More -> Finance opens PinModal/lock cleanly above MobileBottomNav
     const mobileCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
