@@ -61,19 +61,23 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
       data-testid={`timeline-col-${stage}`}
       aria-label={`${label} column`}
       className={cn(
-        "flex min-w-0 flex-col border border-border bg-bg-primary/40 transition-colors",
-        isOver && "border-text-primary/70 bg-bg-elevated/40"
+        "flex min-w-0 flex-col rounded-[3px] border border-white/[0.07] bg-white/[0.015] transition-colors",
+        isOver && "border-text-primary/60 bg-bg-elevated/40"
       )}
     >
-      <header title={hint} className="shrink-0 border-b border-border px-2.5 py-2">
+      <header
+        title={hint}
+        className="shrink-0 border-b border-white/[0.07] px-3 py-2.5"
+      >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] uppercase tracking-label text-text-primary font-medium truncate">
+          <h2 className="text-[11px] uppercase tracking-[0.12em] text-text-primary font-medium truncate">
             {label}
           </h2>
           <span
             className={cn(
-              "text-[10px] tabular-nums px-1.5 py-0.5 border shrink-0 leading-none",
-              accentClass
+              "text-[11px] tabular-nums shrink-0 leading-none",
+              accentClass,
+              "border-0 px-0 py-0"
             )}
           >
             {events.length}
@@ -81,7 +85,7 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
         </div>
       </header>
 
-      <ul className="relative flex-1 p-1.5 space-y-1.5 min-h-[6rem]">
+      <ul className="relative flex-1 p-2 space-y-2 min-h-[6rem]">
         {events.length === 0 ? (
           <li className="px-2 py-5 text-center text-[10px] text-text-muted">
             Drop a shoot here
