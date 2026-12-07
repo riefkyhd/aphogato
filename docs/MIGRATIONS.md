@@ -48,6 +48,7 @@ filename-sort order. To keep ordering unambiguous:
 | 0032 | `0032_event_production_timeline.sql` | Production timeline stage, per-service completion progress, and stage aging timestamp on events |
 | 0033 | `0033_backfill_past_events_delivered.sql` | Mark historical past shoots prior to Dec 4, 2026 as delivered except November HYROX SG |
 | 0034 | `0034_perf_composite_indexes.sql` | Composite indexes on `photos (project_id, created_at desc)` and `events (project_id, shoot_date)` |
+| 0035 | `0035_widget_tokens.sql` | Revocable SHA-256 mobile home screen widget API tokens (`public.widget_tokens`) with owner RLS and partial active indexes |
 
 ## Note on the `0026_photo_perceptual_hash.sql` rename
 

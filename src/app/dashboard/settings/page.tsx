@@ -10,6 +10,7 @@ import { DataExportSettings } from "@/app/dashboard/settings/DataExportSettings"
 import { ImageKitSettings } from "@/app/dashboard/settings/ImageKitSettings";
 import { DomainSecurityInfo } from "@/app/dashboard/settings/DomainSecurityInfo";
 import { GoogleCalendarSettings } from "@/app/dashboard/settings/GoogleCalendarSettings";
+import { MobileWidgetSettings } from "@/app/dashboard/settings/MobileWidgetSettings";
 import { PreferencesSettings } from "@/app/dashboard/settings/PreferencesSettings";
 import { PrivacySettings } from "@/app/dashboard/settings/PrivacySettings";
 import { TodayReminderSettings } from "@/app/dashboard/settings/TodayReminderSettings";
@@ -19,24 +20,40 @@ import {
   getImageKitUrlEndpoint,
   isImageKitConfigured,
 } from "@/lib/imagekit/config";
+import { getSiteUrl } from "@/lib/siteUrl";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { loadActiveWidgetToken } from "@/lib/widget/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   if (!FEATURES.settings) return null;
 
-  const [isConnected, isOAuthConfigured] = await Promise.all([
-    isGoogleCalendarConnected(),
-    Promise.resolve(isGoogleOAuthConfigured()),
-  ]);
+  const supabase = createServerSupabase();
+  const [isConnected, isOAuthConfigured, { data: authData }] =
+    await Promise.all([
+      isGoogleCalendarConnected(),
+      Promise.resolve(isGoogleOAuthConfigured()),
+      supabase.auth.getUser(),
+    ]);
+
+  const widgetTokenState = authData.user
+    ? await loadActiveWidgetToken(supabase, authData.user.id)
+    : { token: null, migrationPending: false };
 
   const imageKitConfigured = isImageKitConfigured();
   const imageKitUrlEndpoint = imageKitConfigured
     ? getImageKitUrlEndpoint()
     : null;
+  const siteUrl = getSiteUrl();
 
   const connectionsNode = (
     <div className="space-y-6">
+      <MobileWidgetSettings
+        baseUrl={siteUrl}
+        initialToken={widgetTokenState.token}
+        initialMigrationPending={widgetTokenState.migrationPending}
+      />
       {FEATURES.googleCalendarSync ? (
         <Suspense fallback={null}>
           <GoogleCalendarSettings
