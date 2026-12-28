@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { MaskedMoney } from "@/components/privacy/MaskedMoney";
 import { usePrivacyLockContext } from "@/components/privacy/PrivacyLockProvider";
 import { formatMoney } from "@/lib/finance/formatMoney";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { quotationDownPayment } from "@/lib/quotations/calculations";
 import { PaymentStatusBadge } from "@/components/common/PaymentStatusBadge";
 import { PaymentStatusButton } from "@/components/common/PaymentStatusButton";
@@ -83,9 +84,7 @@ export function ProjectDealSection({
   const clientPhone = quotation?.client_phone?.trim() ?? "";
   const clientSocial = quotation?.client_social?.trim() ?? "";
 
-  const whatsappUrl = clientPhone
-    ? `https://wa.me/${clientPhone.replace(/\D/g, "")}`
-    : null;
+  const whatsappUrl = buildWhatsAppUrl(clientPhone);
 
   async function handleMarkBalancePaid() {
     if (!quotation || isPaidInFull) return;

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArrowUpRight, CalendarPlus, Check, FileDown, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, FileDown, MessageCircle, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -86,6 +86,11 @@ import {
   savedQuotationToDraft,
 } from "@/lib/quotations/db";
 import { waitForOffscreenPreviewMount } from "@/lib/quotations/quotationCapture";
+import {
+  buildQuotationWhatsAppMessage,
+  buildWhatsAppUrl,
+  normalizeWhatsAppPhone,
+} from "@/lib/whatsapp";
 import type {
   QuotationDeliverable,
   QuotationDraft,
@@ -714,6 +719,22 @@ export function QuotationClient({
     }
   }, [deleteTarget, savedId, startNewBaseDraft]);
 
+  const nextBaseQuoteNumber = useMemo(
+    () => peekNextBaseQuoteNumber(savedQuotations),
+    [savedQuotations]
+  );
+
+  const normalizedClientPhone = useMemo(
+    () => normalizeWhatsAppPhone(draft.clientPhone),
+    [draft.clientPhone]
+  );
+
+  const whatsappUrl = useMemo(() => {
+    if (!normalizedClientPhone) return null;
+    const message = buildQuotationWhatsAppMessage(draft, nextBaseQuoteNumber);
+    return buildWhatsAppUrl(normalizedClientPhone, message);
+  }, [draft, nextBaseQuoteNumber, normalizedClientPhone]);
+
   const handleExportPdf = useCallback(async () => {
     setExporting(true);
     try {
@@ -726,13 +747,24 @@ export function QuotationClient({
         return;
       }
       await exportQuotationPdf(draft, exportRoot);
-      toast.success("Quotation PDF downloaded");
+      if (whatsappUrl) {
+        toast.success("Quotation PDF downloaded", {
+          action: {
+            label: "Send via WhatsApp",
+            onClick: () => {
+              window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+            },
+          },
+        });
+      } else {
+        toast.success("Quotation PDF downloaded");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Export failed");
     } finally {
       setExporting(false);
     }
-  }, [draft]);
+  }, [draft, whatsappUrl]);
 
   const canAddToCalendar = Boolean(
     draft.projectTitle.trim() && draft.eventDate.trim()
@@ -837,10 +869,6 @@ export function QuotationClient({
   const activePrices = useMemo(
     () => priceListItems.filter((i) => i.active),
     [priceListItems]
-  );
-  const nextBaseQuoteNumber = useMemo(
-    () => peekNextBaseQuoteNumber(savedQuotations),
-    [savedQuotations]
   );
   const handleFinalInvoiceFromArchive = useCallback(
     (item: SavedQuotation) => {
@@ -997,6 +1025,44 @@ export function QuotationClient({
                 {!exporting && <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                 {exporting ? "Exporting…" : "PDF"}
               </Button>
+            </Tooltip>
+            <Tooltip
+              label={
+                whatsappUrl
+                  ? "Open WhatsApp chat with pre-filled quotation message"
+                  : "Enter a valid client phone number to open WhatsApp"
+              }
+              className={toolbarButtonClass}
+            >
+              {whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Send quotation on WhatsApp"
+                  data-testid="quotation-toolbar-whatsapp"
+                  className="btn-secondary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full border-emerald-500/35 hover:border-emerald-400/60"
+                >
+                  <MessageCircle
+                    className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                    aria-hidden
+                  />
+                  WhatsApp
+                </a>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled
+                  className="w-full"
+                  aria-label="Send quotation on WhatsApp"
+                  data-testid="quotation-toolbar-whatsapp"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  WhatsApp
+                </Button>
+              )}
             </Tooltip>
           </PageToolbarActions>
         </div>
@@ -1208,16 +1274,53 @@ export function QuotationClient({
               placeholder="Andrew & Katherine"
             />
             <div>
-              <Label htmlFor="client-phone">Phone</Label>
-              <Input
-                id="client-phone"
-                type="tel"
-                value={draft.clientPhone}
-                onChange={(e) =>
-                  updateDraft({ clientPhone: e.target.value })
-                }
-                placeholder="+62 812 3456 7890"
-              />
+              <Label htmlFor="client-phone">Phone / WhatsApp</Label>
+              <div className="flex items-stretch gap-2">
+                <div className="flex-1 min-w-0">
+                  <Input
+                    id="client-phone"
+                    type="tel"
+                    value={draft.clientPhone}
+                    onChange={(e) =>
+                      updateDraft({ clientPhone: e.target.value })
+                    }
+                    placeholder="+62 812 3456 7890"
+                  />
+                </div>
+                {whatsappUrl ? (
+                  <Tooltip label="Open WhatsApp chat without saving contact">
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Chat client on WhatsApp"
+                      data-testid="quotation-phone-whatsapp"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] sm:min-h-[36px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400/50 text-[11px] uppercase tracking-label transition-colors shrink-0"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span>WhatsApp</span>
+                      <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75" aria-hidden />
+                    </a>
+                  </Tooltip>
+                ) : null}
+              </div>
+              {normalizedClientPhone ? (
+                <p className="mt-1.5 text-[11px] text-text-muted tabular-nums">
+                  Ready:{" "}
+                  <span className="text-text-secondary">
+                    wa.me/{normalizedClientPhone}
+                  </span>{" "}
+                  · opens with pre-filled quote message
+                </p>
+              ) : draft.clientPhone.trim() ? (
+                <p className="mt-1.5 text-[11px] text-amber-300/90">
+                  Enter a valid phone number (e.g. +62 812 3456 7890 or 0812…) to enable WhatsApp.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[11px] text-text-muted">
+                  Enter +62 or 08… to open a wa.me chat directly without saving the contact.
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="client-social">Social</Label>
@@ -1568,7 +1671,7 @@ export function QuotationClient({
           </QuotationPageFrame>
         </div>
       </div>
-      {canSave || exporting || activeSavedQuote ? (
+      {canSave || exporting || activeSavedQuote || whatsappUrl ? (
         <div className="lg:hidden sticky bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-2.5 flex gap-2 z-30">
           {activeSavedQuote ? (
             activeSavedQuote.project_id ? (
@@ -1604,6 +1707,21 @@ export function QuotationClient({
             {!exporting && <FileDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
             {exporting ? "Exporting…" : "PDF"}
           </Button>
+          {whatsappUrl ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Send quotation on WhatsApp"
+              className="btn-secondary !text-[12px] !min-h-[44px] !px-3 inline-flex items-center justify-center gap-1.5 shrink-0 border-emerald-500/35"
+            >
+              <MessageCircle
+                className="h-3.5 w-3.5 shrink-0 text-emerald-400"
+                aria-hidden
+              />
+              WA
+            </a>
+          ) : null}
           {canSave ? (
             <Button
               type="button"

@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   GitBranchPlus,
+  MessageCircle,
   Receipt,
   Rocket,
   Search,
@@ -18,6 +19,10 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { SavedQuotation } from "@/lib/quotations/db";
 import { formatMoney } from "@/lib/finance/formatMoney";
+import {
+  buildSavedQuotationWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { ServiceBadges } from "@/components/common/ServiceBadges";
 import { cn } from "@/lib/utils";
 
@@ -195,6 +200,10 @@ export const QuotationArchive = memo(function QuotationArchive({
                       item.client_name?.trim() ||
                       item.project_title?.trim() ||
                       "Untitled quotation";
+                    const waUrl = buildWhatsAppUrl(
+                      item.client_phone,
+                      buildSavedQuotationWhatsAppMessage(item)
+                    );
 
                     return (
                       <li
@@ -241,6 +250,22 @@ export const QuotationArchive = memo(function QuotationArchive({
                           </p>
                         </button>
                         <div className="flex items-center shrink-0 pr-1 py-1">
+                          {waUrl ? (
+                            <Tooltip label="Send on WhatsApp">
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-2 text-emerald-400 hover:text-emerald-300 transition-colors flex items-center justify-center min-h-[40px] min-w-[40px]"
+                                aria-label={`Send ${item.quote_number} on WhatsApp`}
+                              >
+                                <MessageCircle
+                                  className="h-4 w-4"
+                                  aria-hidden
+                                />
+                              </a>
+                            </Tooltip>
+                          ) : null}
                           {item.project_id ? (
                             <Tooltip label="Open Workspace">
                               <Link
