@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Loader2,
   Plus,
   Receipt,
   Video,
@@ -81,7 +82,7 @@ export function EventDetailPanel({
   financeProjects,
   onExpensesChanged,
   onPaymentStatusChange,
-  productionUpdating = false,
+  productionSyncing = false,
   onMoveStage,
   onToggleService,
   onAssignService,
@@ -101,7 +102,7 @@ export function EventDetailPanel({
   financeProjects: FinanceProjectOption[];
   onExpensesChanged: () => void;
   onPaymentStatusChange?: (next: PaymentStatus) => Promise<void> | void;
-  productionUpdating?: boolean;
+  productionSyncing?: boolean;
   onMoveStage?: (event: CalendarEvent, stage: ProductionStage) => void;
   onToggleService?: (
     event: CalendarEvent,
@@ -445,9 +446,24 @@ export function EventDetailPanel({
                 {onMoveStage ? (
                   <div data-no-panel-drag>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <dt className="text-[11px] uppercase tracking-label text-text-muted">
-                        Production stage
-                      </dt>
+                      <div className="flex items-center gap-2">
+                        <dt className="text-[11px] uppercase tracking-label text-text-muted">
+                          Production stage
+                        </dt>
+                        {productionSyncing ? (
+                          <span
+                            role="status"
+                            aria-live="polite"
+                            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-label text-text-muted"
+                          >
+                            <Loader2
+                              className="h-2.5 w-2.5 animate-spin"
+                              aria-hidden
+                            />
+                            Saving…
+                          </span>
+                        ) : null}
+                      </div>
                       {getStageAgingInfo(event) ? (
                         <span
                           className={cn(
@@ -470,7 +486,6 @@ export function EventDetailPanel({
                             <button
                               key={stageOpt.stage}
                               type="button"
-                              disabled={productionUpdating}
                               aria-pressed={active}
                               onClick={() => {
                                 if (!active) {
@@ -478,7 +493,7 @@ export function EventDetailPanel({
                                 }
                               }}
                               className={cn(
-                                "min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-colors",
+                                "min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-[colors,transform] active:scale-[0.97] cursor-pointer",
                                 active
                                   ? "border-text-primary bg-text-primary text-bg-primary font-medium"
                                   : "border-border bg-bg-primary/40 text-text-secondary hover:text-text-primary hover:border-border-hover"
@@ -502,22 +517,20 @@ export function EventDetailPanel({
                                   </span>
                                   <button
                                     type="button"
-                                    disabled={productionUpdating}
                                     onClick={() =>
                                       onAssignService(event, "photography")
                                     }
-                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary"
+                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-[colors,transform] active:scale-[0.97] cursor-pointer"
                                   >
                                     <Plus className="h-3 w-3" aria-hidden />
                                     Photo
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={productionUpdating}
                                     onClick={() =>
                                       onAssignService(event, "videography")
                                     }
-                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary"
+                                    className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] px-2.5 py-1 border border-dashed border-border text-[11px] uppercase tracking-label text-text-secondary hover:text-text-primary transition-[colors,transform] active:scale-[0.97] cursor-pointer"
                                   >
                                     <Plus className="h-3 w-3" aria-hidden />
                                     Video
@@ -531,7 +544,6 @@ export function EventDetailPanel({
                                   <button
                                     key={item.key}
                                     type="button"
-                                    disabled={productionUpdating}
                                     aria-pressed={item.done}
                                     onClick={() =>
                                       onToggleService(
@@ -541,7 +553,7 @@ export function EventDetailPanel({
                                       )
                                     }
                                     className={cn(
-                                      "inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-colors",
+                                      "inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[30px] px-2.5 py-1 border text-[11px] uppercase tracking-label rounded-[2px] transition-[colors,transform] active:scale-[0.97] cursor-pointer",
                                       item.done
                                         ? "border-status-delivered/50 bg-status-delivered/15 text-status-delivered"
                                         : "border-border bg-bg-primary/40 text-text-secondary hover:text-text-primary hover:border-border-hover"

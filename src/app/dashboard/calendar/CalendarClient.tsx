@@ -35,6 +35,7 @@ import {
   shouldConfirmIncompleteDelivery,
   toggleServiceProgress,
 } from "@/lib/calendar/productionTimeline";
+import { createKeyedMutationQueue } from "@/lib/calendar/productionMutationQueue";
 import type { EventFormPrefill } from "@/components/calendar/EventFormModal";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -151,6 +152,8 @@ export function CalendarClient({
   const { guardSensitiveAction } = usePrivacyLockContext();
   const { preferences, loaded: prefsLoaded } = useUserPreferencesContext();
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
+  const eventsRef = useRef<CalendarEvent[]>(initialEvents);
+  eventsRef.current = events;
   const didMountEventsRef = useRef(false);
 
   useEffect(() => {
@@ -214,12 +217,25 @@ export function CalendarClient({
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [productionUpdatingId, setProductionUpdatingId] = useState<
-    string | null
-  >(null);
+  const productionQueueRef = useRef(createKeyedMutationQueue());
+  const confirmedEventMapRef = useRef<Map<string, CalendarEvent>>(new Map());
+  const syncDelayTimersRef = useRef<
+    Map<string, ReturnType<typeof setTimeout>>
+  >(new Map());
+  const [syncingEventIds, setSyncingEventIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [pendingDeliveryEvent, setPendingDeliveryEvent] =
     useState<CalendarEvent | null>(null);
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
+
+  useEffect(() => {
+    const timers = syncDelayTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const panelOpen = Boolean(panelEvent);
   const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
@@ -540,25 +556,64 @@ export function CalendarClient({
     [panelEvent]
   );
 
+  const scheduleSyncIndicator = useCallback((eventId: string) => {
+    if (syncDelayTimersRef.current.has(eventId)) return;
+    const timer = setTimeout(() => {
+      syncDelayTimersRef.current.delete(eventId);
+      if (productionQueueRef.current.getPendingCount(eventId) > 0) {
+        setSyncingEventIds((prev) => {
+          if (prev.has(eventId)) return prev;
+          const next = new Set(prev);
+          next.add(eventId);
+          return next;
+        });
+      }
+    }, 250);
+    syncDelayTimersRef.current.set(eventId, timer);
+  }, []);
+
+  const clearSyncIndicator = useCallback((eventId: string) => {
+    const timer = syncDelayTimersRef.current.get(eventId);
+    if (timer) {
+      clearTimeout(timer);
+      syncDelayTimersRef.current.delete(eventId);
+    }
+    setSyncingEventIds((prev) => {
+      if (!prev.has(eventId)) return prev;
+      const next = new Set(prev);
+      next.delete(eventId);
+      return next;
+    });
+  }, []);
+
   const executeProductionPatch = useCallback(
-    async (
+    (
       targetEvent: CalendarEvent,
       patch: {
         production_stage?: ProductionStage;
         toggle_service?: { service: string; done: boolean };
         mark_all_services_done?: boolean;
         services?: string[];
+      },
+      options?: { isUndo?: boolean }
+    ): Promise<void> => {
+      const currentEvent =
+        eventsRef.current.find((e) => e.id === targetEvent.id) ?? targetEvent;
+      const eventId = currentEvent.id;
+
+      if (productionQueueRef.current.getPendingCount(eventId) === 0) {
+        confirmedEventMapRef.current.set(eventId, currentEvent);
       }
-    ) => {
-      const previous = targetEvent;
+
+      const previousStage = deriveProductionStage(currentEvent);
       const nowIso = new Date().toISOString();
 
-      let nextServices = targetEvent.services;
+      let nextServices = currentEvent.services;
       if (patch.services !== undefined) {
         nextServices = patch.services;
       }
 
-      let nextProgress = targetEvent.service_progress ?? {};
+      let nextProgress = currentEvent.service_progress ?? {};
       if (patch.toggle_service) {
         nextProgress = toggleServiceProgress(
           nextProgress,
@@ -577,7 +632,7 @@ export function CalendarClient({
 
       const nextStage = patch.production_stage;
       const optimistic: CalendarEvent = {
-        ...targetEvent,
+        ...currentEvent,
         services: nextServices,
         service_progress: nextProgress,
         ...(nextStage
@@ -585,80 +640,121 @@ export function CalendarClient({
               production_stage: nextStage,
               stage_updated_at: nowIso,
               status:
-                (targetEvent.status as string) === "cancelled"
-                  ? targetEvent.status
+                (currentEvent.status as string) === "cancelled"
+                  ? currentEvent.status
                   : mapStageToEventStatus(nextStage),
             }
           : {}),
       };
 
-      setProductionUpdatingId(targetEvent.id);
-      setEvents((prev) =>
-        prev.map((e) => (e.id === targetEvent.id ? optimistic : e))
+      const nextList = eventsRef.current.map((e) =>
+        e.id === eventId ? optimistic : e
       );
-      setPanelEvent((p) => (p?.id === targetEvent.id ? optimistic : p));
+      eventsRef.current = nextList;
+      setEvents(nextList);
+      setPanelEvent((p) => (p?.id === eventId ? optimistic : p));
 
-      try {
-        const res = await fetch(
-          `/api/calendar/events/${targetEvent.id}/production`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(patch),
-          }
-        );
-        const json = await res.json();
-        if (!res.ok) {
-          throw new Error(json.error ?? "Failed to update production state");
-        }
-        const updated = json as CalendarEvent;
-        setEvents((prev) =>
-          prev.map((e) => (e.id === updated.id ? updated : e))
-        );
-        setPanelEvent((p) => (p?.id === updated.id ? updated : p));
-
-        if (patch.production_stage) {
-          const label =
-            PRODUCTION_STAGES.find((s) => s.stage === patch.production_stage)
-              ?.shortLabel ?? patch.production_stage;
-          toast.success(`Moved to ${label}`);
-        } else if (patch.toggle_service?.done) {
-          const summary = getServiceCompletionSummary(updated);
-          const stage = deriveProductionStage(updated);
-          if (
-            summary.totalCount > 0 &&
-            summary.allDone &&
-            (stage === "editing" || stage === "review")
-          ) {
-            toast.success("All deliverables complete", {
-              action: {
-                label: "Deliver",
-                onClick: () => {
-                  void executeProductionPatch(updated, {
-                    production_stage: "delivered",
-                  });
-                },
+      if (patch.production_stage && !options?.isUndo) {
+        const label =
+          PRODUCTION_STAGES.find((s) => s.stage === patch.production_stage)
+            ?.shortLabel ?? patch.production_stage;
+        toast(`Moved to ${label}`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void executeProductionPatch(
+                optimistic,
+                { production_stage: previousStage },
+                { isUndo: true }
+              );
+            },
+          },
+        });
+      } else if (patch.toggle_service?.done) {
+        const summary = getServiceCompletionSummary(optimistic);
+        const stage = deriveProductionStage(optimistic);
+        if (
+          summary.totalCount > 0 &&
+          summary.allDone &&
+          (stage === "editing" || stage === "review")
+        ) {
+          toast.success("All deliverables complete", {
+            action: {
+              label: "Deliver",
+              onClick: () => {
+                void executeProductionPatch(optimistic, {
+                  production_stage: "delivered",
+                });
               },
-            });
-          }
-        } else if (patch.services) {
-          toast.success("Service tags updated");
+            },
+          });
         }
-      } catch (err) {
-        setEvents((prev) =>
-          prev.map((e) => (e.id === previous.id ? previous : e))
-        );
-        setPanelEvent((p) => (p?.id === previous.id ? previous : p));
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Failed to update production state"
-        );
-      } finally {
-        setProductionUpdatingId(null);
+      } else if (patch.services) {
+        toast.success("Service tags updated");
       }
+
+      scheduleSyncIndicator(eventId);
+
+      return productionQueueRef.current.enqueue<CalendarEvent>(
+        eventId,
+        async () => {
+          const res = await fetch(
+            `/api/calendar/events/${eventId}/production`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(patch),
+            }
+          );
+          const json = await res.json();
+          if (!res.ok) {
+            throw new Error(json.error ?? "Failed to update production state");
+          }
+          return json as CalendarEvent;
+        },
+        {
+          onSuccess: (updated, isQueueDrained) => {
+            confirmedEventMapRef.current.set(updated.id, updated);
+            if (isQueueDrained) {
+              clearSyncIndicator(updated.id);
+              const reconciled = eventsRef.current.map((e) =>
+                e.id === updated.id ? updated : e
+              );
+              eventsRef.current = reconciled;
+              setEvents(reconciled);
+              setPanelEvent((p) => (p?.id === updated.id ? updated : p));
+            }
+          },
+          onError: (err, isQueueDrained) => {
+            const fallback =
+              confirmedEventMapRef.current.get(eventId) ?? currentEvent;
+            if (isQueueDrained) {
+              clearSyncIndicator(eventId);
+              const reverted = eventsRef.current.map((e) =>
+                e.id === eventId ? fallback : e
+              );
+              eventsRef.current = reverted;
+              setEvents(reverted);
+              setPanelEvent((p) => (p?.id === eventId ? fallback : p));
+            }
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : "Failed to update production state",
+              {
+                action: {
+                  label: "Retry",
+                  onClick: () => {
+                    void executeProductionPatch(fallback, patch);
+                  },
+                },
+              }
+            );
+          },
+        }
+      );
     },
-    []
+    [clearSyncIndicator, scheduleSyncIndicator]
   );
 
   const handleToggleService = useCallback(
@@ -1028,7 +1124,7 @@ export function CalendarClient({
           ) : (
             <ProductionTimelineView
               events={events}
-              updatingId={productionUpdatingId}
+              syncingIds={syncingEventIds}
               onOpenDetail={openEvent}
               onCreateEvent={() => openNewEvent()}
               onToggleService={handleToggleService}
@@ -1050,9 +1146,9 @@ export function CalendarClient({
             financeProjects={projects}
             onExpensesChanged={() => void refreshExpenses()}
             onPaymentStatusChange={handlePaymentStatusChange}
-            productionUpdating={
-              Boolean(panelEvent && productionUpdatingId === panelEvent.id)
-            }
+            productionSyncing={Boolean(
+              panelEvent && syncingEventIds.has(panelEvent.id)
+            )}
             onMoveStage={handleMoveProductionStage}
             onToggleService={handleToggleService}
             onAssignService={handleAssignService}

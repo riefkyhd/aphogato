@@ -11,7 +11,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { CalendarDays, Search, X } from "lucide-react";
+import { CalendarDays, Loader2, Search, X } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ProductionTicketCard } from "@/components/calendar/ProductionTicketCard";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +20,7 @@ import {
   deriveProductionStage,
   filterTimelineEvents,
   groupEventsByStage,
+  shouldConfirmIncompleteDelivery,
   type TimelineServiceFilter,
 } from "@/lib/calendar/productionTimeline";
 import type { CalendarEvent, ProductionStage } from "@/lib/types";
@@ -32,7 +33,10 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
   accentClass,
   events,
   enableDrag,
-  updatingId,
+  isDragActive,
+  isOriginStage,
+  willConfirmIncomplete,
+  syncingIds,
   onOpenDetail,
   onToggleService,
   onAssignService,
@@ -44,7 +48,10 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
   accentClass: string;
   events: CalendarEvent[];
   enableDrag: boolean;
-  updatingId: string | null;
+  isDragActive: boolean;
+  isOriginStage: boolean;
+  willConfirmIncomplete: boolean;
+  syncingIds: ReadonlySet<string>;
   onOpenDetail: (event: CalendarEvent) => void;
   onToggleService: (event: CalendarEvent, serviceKey: string, nextDone: boolean) => void;
   onAssignService: (event: CalendarEvent, serviceKey: string) => void;
@@ -55,14 +62,21 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
     disabled: !enableDrag,
   });
 
+  const isTargetHover = isOver && isDragActive && !isOriginStage;
+  const isAvailableTarget = isDragActive && !isOriginStage && !isOver;
+
   return (
     <section
       ref={setNodeRef}
       data-testid={`timeline-col-${stage}`}
       aria-label={`${label} column`}
       className={cn(
-        "flex min-w-0 flex-col rounded-[3px] border border-white/[0.07] bg-white/[0.015] transition-colors",
-        isOver && "border-text-primary/60 bg-bg-elevated/40"
+        "flex min-w-0 flex-col rounded-[3px] border border-white/[0.07] bg-white/[0.015] transition-[border-color,background-color] duration-150",
+        isAvailableTarget && "border-dashed border-white/[0.16]",
+        isTargetHover &&
+          (willConfirmIncomplete
+            ? "border-amber-400/60 bg-amber-500/[0.06]"
+            : "border-text-primary/70 bg-bg-elevated/50")
       )}
     >
       <header
@@ -86,7 +100,22 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
       </header>
 
       <ul className="relative flex-1 p-2 space-y-2 min-h-[6rem]">
-        {events.length === 0 ? (
+        {isTargetHover ? (
+          <li
+            aria-hidden
+            className={cn(
+              "rounded-[3px] border border-dashed px-2.5 py-2 text-center text-[10px] uppercase tracking-label transition-colors",
+              willConfirmIncomplete
+                ? "border-amber-400/60 bg-amber-500/10 text-amber-300"
+                : "border-text-primary/50 bg-white/[0.04] text-text-primary"
+            )}
+          >
+            {willConfirmIncomplete
+              ? "Drop to confirm & deliver"
+              : `Move to ${label}`}
+          </li>
+        ) : null}
+        {events.length === 0 && !isTargetHover ? (
           <li className="px-2 py-5 text-center text-[10px] text-text-muted">
             Drop a shoot here
           </li>
@@ -97,7 +126,7 @@ const DroppableStageColumn = memo(function DroppableStageColumn({
                 event={event}
                 stage={stage}
                 enableDrag={enableDrag}
-                isUpdating={updatingId === event.id}
+                isSyncing={syncingIds.has(event.id)}
                 onOpenDetail={onOpenDetail}
                 onToggleService={onToggleService}
                 onAssignService={onAssignService}
@@ -130,7 +159,7 @@ const FILTER_OPTIONS: ReadonlyArray<{
 
 export function ProductionTimelineView({
   events,
-  updatingId,
+  syncingIds,
   onOpenDetail,
   onCreateEvent,
   onToggleService,
@@ -138,7 +167,7 @@ export function ProductionTimelineView({
   onMoveStage,
 }: {
   events: CalendarEvent[];
-  updatingId: string | null;
+  syncingIds: ReadonlySet<string>;
   onOpenDetail: (event: CalendarEvent) => void;
   onCreateEvent: () => void;
   onToggleService: (event: CalendarEvent, serviceKey: string, nextDone: boolean) => void;
@@ -202,6 +231,20 @@ export function ProductionTimelineView({
         ? events.find((e) => e.id === activeDragId) ?? null
         : null,
     [activeDragId, events]
+  );
+
+  const activeDragStage = useMemo(
+    () => (activeDragEvent ? deriveProductionStage(activeDragEvent) : null),
+    [activeDragEvent]
+  );
+
+  const activeDragHasUnfinishedServices = useMemo(
+    () =>
+      activeDragEvent
+        ? shouldConfirmIncompleteDelivery(activeDragEvent, "delivered")
+            .needsConfirm
+        : false,
+    [activeDragEvent]
   );
 
   function handleDragStart(e: DragStartEvent) {
@@ -276,6 +319,16 @@ export function ProductionTimelineView({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          {syncingIds.size > 0 ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-label text-text-muted shrink-0"
+            >
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              Saving…
+            </span>
+          ) : null}
           <div className="relative min-w-0 sm:w-52">
             <Search
               className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted pointer-events-none"
@@ -363,7 +416,7 @@ export function ProductionTimelineView({
                   event={event}
                   stage={mobileStage}
                   enableDrag={false}
-                  isUpdating={updatingId === event.id}
+                  isSyncing={syncingIds.has(event.id)}
                   onOpenDetail={onOpenDetail}
                   onToggleService={onToggleService}
                   onAssignService={onAssignService}
@@ -396,7 +449,13 @@ export function ProductionTimelineView({
                     accentClass={col.accentClass}
                     events={grouped[col.stage]}
                     enableDrag
-                    updatingId={updatingId}
+                    isDragActive={activeDragId !== null}
+                    isOriginStage={activeDragStage === col.stage}
+                    willConfirmIncomplete={
+                      col.stage === "delivered" &&
+                      activeDragHasUnfinishedServices
+                    }
+                    syncingIds={syncingIds}
                     onOpenDetail={onOpenDetail}
                     onToggleService={onToggleService}
                     onAssignService={onAssignService}
