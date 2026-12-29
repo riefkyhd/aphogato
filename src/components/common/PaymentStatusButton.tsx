@@ -50,14 +50,14 @@ export function PaymentStatusButton({
       disabled={disabled || loading}
       title={`Current: ${currentLabel}. Click to mark as ${nextLabel}`}
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border bg-bg-surface/80 text-[10px] uppercase tracking-label font-medium transition-all cursor-pointer active:scale-[0.98]",
+        "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border bg-bg-surface/80 text-[10px] leading-none uppercase tracking-label font-medium transition-all cursor-pointer active:scale-[0.98]",
         currentStyles,
         disabled && "opacity-50 cursor-not-allowed pointer-events-none",
         className
       )}
     >
       {loading ? (
-        <Loader2 className="h-3 w-3 animate-spin text-text-muted" aria-hidden />
+        <Loader2 className="h-3 w-3 shrink-0 animate-spin text-text-muted" aria-hidden />
       ) : current === "paid_in_full" ? (
         <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" aria-hidden />
       ) : current === "deposit_paid" ? (
@@ -65,10 +65,10 @@ export function PaymentStatusButton({
       ) : (
         <DollarSign className="h-3 w-3 shrink-0 text-text-muted" aria-hidden />
       )}
-      <span>{currentLabel}</span>
-      <span className="text-text-muted text-[9px] flex items-center ml-0.5">
-        <ChevronRight className="h-2.5 w-2.5 shrink-0" aria-hidden />
-        {nextLabel}
+      <span className="leading-none">{currentLabel}</span>
+      <span className="inline-flex items-center gap-0.5 text-text-muted font-normal leading-none ml-0.5">
+        <ChevronRight className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+        <span className="leading-none">{nextLabel}</span>
       </span>
     </button>
   );

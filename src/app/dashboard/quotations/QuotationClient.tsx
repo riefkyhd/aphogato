@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArrowUpRight, CalendarPlus, Check, FileDown, Link2, MessageCircle, Plus, Receipt, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, FileDown, Link2, MessageCircle, Pencil, Plus, Receipt, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -148,6 +148,8 @@ export function QuotationClient({
   const [exporting, setExporting] = useState(false);
   const pdfExportRef = useRef<HTMLElement>(null);
   const [saving, setSaving] = useState(false);
+  const [editingTerms, setEditingTerms] = useState(false);
+  const termsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [origin, setOrigin] = useState<string>(() => getSiteUrl());
 
   useEffect(() => {
@@ -234,6 +236,7 @@ export function QuotationClient({
       setDraftRevision(item.revision);
       setDraft(savedQuotationToDraft(item));
       setAddedCalendarEvent(null);
+      setEditingTerms(false);
       if (opts?.syncUrl !== false) {
         syncQuoteUrl(item.id);
       }
@@ -250,6 +253,7 @@ export function QuotationClient({
       setRevisionParentId(null);
       setDraftRevision(0);
       setAddedCalendarEvent(null);
+      setEditingTerms(false);
       const blank = createBlankQuotation(peekNextBaseQuoteNumber(sourceList));
       setDraft({
         ...blank,
@@ -267,6 +271,7 @@ export function QuotationClient({
     setDraftRevision(0);
     setDraft(createBlankQuotation(peekNextBaseQuoteNumber(savedQuotations)));
     setAddedCalendarEvent(null);
+    setEditingTerms(false);
     syncQuoteUrl(null);
   }, [savedQuotations, syncQuoteUrl]);
 
@@ -583,6 +588,7 @@ export function QuotationClient({
         ...savedQuotationToDraft(source),
         quoteNumber: next.quoteNumber,
       });
+      setEditingTerms(false);
       syncQuoteUrl(null);
       toast.success(`Revision draft ${next.quoteNumber} ready`);
     },
@@ -1690,28 +1696,75 @@ export function QuotationClient({
                   ({draft.paymentTerms === "full" ? "Full payment" : "50% DP"})
                 </span>
               </div>
-              {draft.terms.trim() !==
-              resolveDefaultQuotationTerms(draft.paymentTerms || "split") ? (
+              <div className="flex items-center gap-3">
+                {draft.terms.trim() !==
+                resolveDefaultQuotationTerms(draft.paymentTerms || "split") ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraft({
+                        terms: resolveDefaultQuotationTerms(
+                          draft.paymentTerms || "split"
+                        ),
+                      })
+                    }
+                    className="text-[11px] text-text-secondary hover:text-text-primary underline underline-offset-2 transition-colors"
+                  >
+                    Reset to default
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() =>
-                    updateDraft({
-                      terms: resolveDefaultQuotationTerms(
-                        draft.paymentTerms || "split"
-                      ),
-                    })
-                  }
-                  className="text-[11px] text-text-secondary hover:text-text-primary underline underline-offset-2 transition-colors"
+                  onClick={() => {
+                    if (editingTerms) {
+                      setEditingTerms(false);
+                    } else {
+                      setEditingTerms(true);
+                      requestAnimationFrame(() => {
+                        termsTextareaRef.current?.focus();
+                      });
+                    }
+                  }}
+                  aria-label={editingTerms ? "Done editing terms" : "Edit terms"}
+                  data-testid="quotation-terms-edit-toggle"
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase tracking-label border transition-colors",
+                    editingTerms
+                      ? "border-text-primary bg-text-primary text-bg-primary font-medium"
+                      : "border-border bg-bg-primary/40 text-text-secondary hover:text-text-primary hover:border-border-hover"
+                  )}
                 >
-                  Reset to default
+                  {editingTerms ? (
+                    <>
+                      <Check className="h-3 w-3 shrink-0" aria-hidden />
+                      Done
+                    </>
+                  ) : (
+                    <>
+                      <Pencil className="h-3 w-3 shrink-0" aria-hidden />
+                      Edit
+                    </>
+                  )}
                 </button>
-              ) : null}
+              </div>
             </div>
             <textarea
+              ref={termsTextareaRef}
               value={draft.terms}
-              onChange={(e) => updateDraft({ terms: e.target.value })}
+              readOnly={!editingTerms}
+              aria-readonly={!editingTerms}
+              onChange={(e) => {
+                if (editingTerms) {
+                  updateDraft({ terms: e.target.value });
+                }
+              }}
               rows={6}
-              className="input-dark w-full min-h-[140px] resize-y text-[13px] leading-relaxed"
+              className={cn(
+                "input-dark w-full min-h-[140px] text-[13px] leading-relaxed transition-colors",
+                editingTerms
+                  ? "resize-y"
+                  : "resize-none bg-bg-primary/40 text-text-secondary cursor-default focus:border-border"
+              )}
             />
           </section>
         </div>
