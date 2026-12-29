@@ -357,7 +357,7 @@ export function EventFormModal({
               <Input
                 id="ev-income"
                 inputMode="numeric"
-                placeholder="e.g. 1500000"
+                placeholder="1500000"
                 value={incomeAmount}
                 onChange={(e) => setIncomeAmount(e.target.value)}
               />

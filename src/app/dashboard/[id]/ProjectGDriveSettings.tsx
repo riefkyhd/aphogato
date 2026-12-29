@@ -74,7 +74,7 @@ export function ProjectGDriveSettings({
         <Label htmlFor="gdrive-proofs-folder">Proofs Folder (URL or ID)</Label>
         <Input
           id="gdrive-proofs-folder"
-          placeholder="https://drive.google.com/drive/folders/..."
+          placeholder="https://drive.google.com/drive/folders/…"
           value={proofsFolder}
           onChange={(e) => setProofsFolder(e.target.value)}
         />
@@ -84,7 +84,7 @@ export function ProjectGDriveSettings({
         <Label htmlFor="gdrive-finals-folder">Finals Folder (URL or ID)</Label>
         <Input
           id="gdrive-finals-folder"
-          placeholder="https://drive.google.com/drive/folders/..."
+          placeholder="https://drive.google.com/drive/folders/…"
           value={finalsFolder}
           onChange={(e) => setFinalsFolder(e.target.value)}
         />
@@ -94,7 +94,7 @@ export function ProjectGDriveSettings({
         <Label htmlFor="gdrive-finals-share">Client Direct Drive Link (Optional)</Label>
         <Input
           id="gdrive-finals-share"
-          placeholder="Optional direct sharing link for full-resolution client downloads"
+          placeholder="https://drive.google.com/drive/folders/…"
           value={finalsShareUrl}
           onChange={(e) => setFinalsShareUrl(e.target.value)}
         />

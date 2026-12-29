@@ -338,7 +338,7 @@ export function ProductionTimelineView({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search client or shoot..."
+              placeholder="Search client or shoot…"
               aria-label="Search timeline shoots"
               className="w-full h-11 sm:h-8 pl-8 pr-8 text-[13px] sm:text-[12px] bg-bg-secondary border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent rounded-[2px]"
             />

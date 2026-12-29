@@ -105,7 +105,7 @@ export function NewProjectStorageField({
             id="gdrive-folder"
             type="text"
             className="input-dark text-[13px]"
-            placeholder="https://drive.google.com/drive/folders/... or raw Folder ID"
+            placeholder="https://drive.google.com/drive/folders/… or Folder ID"
             value={gdriveFolderId ?? ""}
             onChange={(e) => onGDriveFolderChange(e.target.value)}
           />

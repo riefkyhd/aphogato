@@ -276,7 +276,7 @@ export function ExportSocialModal({
                 id="graphic-headline"
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
-                placeholder="e.g. December 2026 Availability"
+                placeholder="December 2026 Availability"
                 className="text-sm"
               />
             </div>

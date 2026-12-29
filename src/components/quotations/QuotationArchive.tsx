@@ -181,7 +181,7 @@ export const QuotationArchive = memo(function QuotationArchive({
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search by quote number or client..."
+                    placeholder="Search by quote number or client…"
                     className="w-full h-8 pl-8 pr-7 text-[12px] bg-bg-surface border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-hover rounded-none"
                   />
                   {search ? (

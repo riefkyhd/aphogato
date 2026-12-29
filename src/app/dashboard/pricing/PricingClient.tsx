@@ -369,7 +369,7 @@ export function PricingClient({
                 if (amountError && parseMoneyInput(e.target.value) !== null)
                   setAmountError(null);
               }}
-              placeholder="15.000.000"
+              placeholder="15000000"
               inputMode="numeric"
               aria-invalid={amountError ? true : undefined}
               aria-describedby={amountError ? "price-amount-error" : undefined}

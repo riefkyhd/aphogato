@@ -1301,7 +1301,7 @@ export function QuotationClient({
                           });
                         }}
                         className="max-w-[160px] h-8 text-[12px]"
-                        placeholder="e.g. 14150"
+                        placeholder="14150"
                       />
                     </div>
                   ) : null}
@@ -1414,7 +1414,7 @@ export function QuotationClient({
                 onChange={(e) =>
                   updateDraft({ clientSocial: e.target.value })
                 }
-                placeholder="@username / IG, WA, dll."
+                placeholder="@username (Instagram, TikTok, etc.)"
               />
             </div>
             <div className="pt-2 border-t border-border/70">

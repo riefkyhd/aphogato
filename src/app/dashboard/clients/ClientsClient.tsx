@@ -310,9 +310,10 @@ export function ClientsClient({
             <Label htmlFor="client-phone">Phone</Label>
             <Input
               id="client-phone"
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+62 …"
+              placeholder="+62 812 3456 7890"
             />
           </div>
           <div>

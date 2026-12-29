@@ -234,7 +234,7 @@ export function ExportFinanceReportModal({
                 id="finance-report-note"
                 value={subtitleNote}
                 onChange={(e) => setSubtitleNote(e.target.value)}
-                placeholder="e.g. Internal studio review / Tax archive"
+                placeholder="Internal studio review / Tax archive"
                 className="mt-1.5"
               />
             </div>

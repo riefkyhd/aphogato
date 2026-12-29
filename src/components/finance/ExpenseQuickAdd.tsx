@@ -147,7 +147,7 @@ export function ExpenseQuickAdd({
             ref={amountRef}
             id="quick-expense-amount"
             inputMode="numeric"
-            placeholder="Amount (e.g. 50000)"
+            placeholder="Amount (50000)"
             value={amount}
             disabled={saving}
             onChange={(e) => setAmount(e.target.value)}
