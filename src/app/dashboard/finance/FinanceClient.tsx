@@ -118,6 +118,13 @@ export function FinanceClient({
   const [expenses, setExpenses] = useState(initialExpenses);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (year !== initialYear) return;
+    setSummary(initialSummary);
+    setIncome(initialIncome);
+    setExpenses(initialExpenses);
+  }, [initialExpenses, initialIncome, initialSummary, initialYear, year]);
+
   const [incomeModal, setIncomeModal] = useState(false);
   const [expenseModal, setExpenseModal] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -451,6 +458,20 @@ export function FinanceClient({
     );
   }
 
+  if (isLocked) {
+    return (
+      <DashboardMain className="relative">
+        <PrivacyLockedOverlay
+          titleId="finance-lock-title"
+          title="Finance locked"
+          description="Enter your privacy PIN to view amounts and manage finance."
+          unlockTitle="Unlock finance"
+          unlockDescription="Enter your privacy PIN to view finance and perform sensitive actions."
+        />
+      </DashboardMain>
+    );
+  }
+
   return (
     <DashboardMain className="relative">
       <ConfirmDialog
@@ -463,12 +484,7 @@ export function FinanceClient({
         onClose={confirmAction.close}
         onConfirm={confirmAction.confirm}
       />
-      <div
-        className={cn(
-          "transition-[filter] duration-200",
-          isLocked && "blur-md pointer-events-none select-none"
-        )}
-      >
+      <div>
       <SalesSectionNav className="mb-6" />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6">
         <div>
@@ -917,14 +933,6 @@ export function FinanceClient({
         />
       ) : null}
       </div>
-
-      <PrivacyLockedOverlay
-        titleId="finance-lock-title"
-        title="Finance locked"
-        description="Enter your privacy PIN to view amounts and manage finance."
-        unlockTitle="Unlock finance"
-        unlockDescription="Enter your privacy PIN to view finance and perform sensitive actions."
-      />
     </DashboardMain>
   );
 }

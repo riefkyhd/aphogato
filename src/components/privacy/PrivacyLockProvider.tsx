@@ -1,29 +1,30 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, useContext } from "react";
+import { PinModal } from "@/components/privacy/PinModal";
 import {
   usePrivacyLock,
   type PrivacyLockState,
 } from "@/hooks/usePrivacyLock";
-
-const PinModal = dynamic(
-  () => import("@/components/privacy/PinModal").then((m) => m.PinModal),
-  { ssr: false }
-);
 
 const PrivacyLockContext = createContext<PrivacyLockState | null>(null);
 
 export function PrivacyLockProvider({
   children,
   initialPinEnabled,
+  initialSessionUnlocked,
 }: {
   children: React.ReactNode;
   initialPinEnabled?: boolean;
+  initialSessionUnlocked?: boolean;
 }) {
   const pathname = usePathname();
-  const { state, modal } = usePrivacyLock(initialPinEnabled, pathname);
+  const { state, modal } = usePrivacyLock(
+    initialPinEnabled,
+    initialSessionUnlocked,
+    pathname
+  );
 
   return (
     <PrivacyLockContext.Provider value={state}>

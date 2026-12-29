@@ -33,11 +33,13 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
     await expect(page.getByText("••••••").first()).toBeVisible();
 
     // Desktop Finance lock overlay should NOT cover DashboardSidebar
+    // AND sensitive Finance DOM must NOT be mounted while locked (zero flash / zero DOM leak)
     await page.goto("/dashboard/finance");
     const lockOverlay = page.locator(
       'div[role="dialog"][aria-labelledby="finance-lock-title"]'
     );
     await expect(lockOverlay).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^finance$/i })).toHaveCount(0);
 
     const sidebar = page.locator('aside[aria-label="Dashboard navigation"]');
     const sidebarBox = await sidebar.boundingBox();
@@ -67,6 +69,7 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
     }
 
     // Quotations auto-opens PinModal with zero underlying duplicate quotation-lock card
+    // AND sensitive Quotation DOM (#client-phone / Quotation heading) must NOT exist while locked
     await page.goto("/dashboard/quotations");
     await expect(
       page.locator('div[role="dialog"][aria-labelledby="quotation-lock-title"]')
@@ -76,6 +79,7 @@ test.describe("Privacy Lock, Print Media & Route Isolation", () => {
         .locator('div[role="dialog"][aria-labelledby="pin-modal-title"]')
         .filter({ hasText: /unlock quotations/i })
     ).toBeVisible();
+    await expect(page.locator("#client-phone")).toHaveCount(0);
 
     // Navigating via sidebar to another route closes the previous page's PinModal
     await sidebar.getByRole("link", { name: /schedule|calendar/i }).click();

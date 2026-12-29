@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUserPreferencesContext } from "@/components/preferences/UserPreferencesProvider";
+import { matchProtectedPrivacyRoute } from "@/lib/privacy/protectedRoutes";
 import {
   clearSessionUnlock,
   readSessionUnlock,
@@ -12,16 +14,25 @@ type PrivacySettings = { pinEnabled: boolean };
 
 export function usePrivacyLock(
   initialPinEnabled?: boolean,
+  initialSessionUnlocked?: boolean,
   pathname?: string | null
 ) {
+  const router = useRouter();
   const { preferences, loaded: prefsLoaded } = useUserPreferencesContext();
   const hasInitialPin = initialPinEnabled !== undefined;
+  const hasInitialSession = initialSessionUnlocked !== undefined;
+
   const [pinEnabled, setPinEnabled] = useState(initialPinEnabled ?? false);
   const [settingsLoaded, setSettingsLoaded] = useState(hasInitialPin);
-  const [sessionUnlocked, setSessionUnlocked] = useState(false);
+  const [sessionUnlocked, setSessionUnlocked] = useState(
+    initialSessionUnlocked ?? false
+  );
   const [moneyVisible, setMoneyVisible] = useState(false);
   const moneyVisibleHydrated = useRef(false);
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [dismissedAutoModalPath, setDismissedAutoModalPath] = useState<
+    string | null
+  >(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const verifyingRef = useRef(false);
@@ -48,11 +59,19 @@ export function usePrivacyLock(
   }, []);
 
   useEffect(() => {
-    setSessionUnlocked(readSessionUnlock());
+    if (hasInitialSession) {
+      if (initialSessionUnlocked) {
+        writeSessionUnlock();
+      } else {
+        clearSessionUnlock();
+      }
+    } else {
+      setSessionUnlocked(readSessionUnlock());
+    }
     if (!hasInitialPin) {
       void refreshSettings();
     }
-  }, [hasInitialPin, refreshSettings]);
+  }, [hasInitialPin, hasInitialSession, initialSessionUnlocked, refreshSettings]);
 
   useEffect(() => {
     if (!prefsLoaded || moneyVisibleHydrated.current) return;
@@ -74,12 +93,39 @@ export function usePrivacyLock(
 
   const isLocked = pinEnabled && !sessionUnlocked;
 
+  const protectedRoute = useMemo(
+    () => matchProtectedPrivacyRoute(pathname),
+    [pathname]
+  );
+
+  // Immediately prompt with PinModal on auto-prompt routes (Quotations, Invoices)
+  // on frame 0 — zero useEffect delay and zero intermediate locked card flash.
+  const autoPromptOpen = Boolean(
+    isLocked &&
+      protectedRoute?.autoOpenModal &&
+      dismissedAutoModalPath !== pathname
+  );
+
+  const effectivePinModalOpen = pinModalOpen || autoPromptOpen;
+  const effectiveModalTitle =
+    pinModalOpen || !autoPromptOpen
+      ? pinModalTitle
+      : protectedRoute?.unlockTitle ?? "Enter PIN";
+  const effectiveModalDescription =
+    pinModalOpen || !autoPromptOpen
+      ? pinModalDescription
+      : protectedRoute?.unlockDescription ??
+        "Enter your privacy PIN to continue.";
+
   const closePinModal = useCallback(() => {
     if (verifyingRef.current) return;
     setPinModalOpen(false);
     setPinError(null);
     pendingActionRef.current = null;
     modalOpenedPathRef.current = null;
+    if (pathnameRef.current) {
+      setDismissedAutoModalPath(pathnameRef.current);
+    }
   }, []);
 
   const verifyPin = useCallback(async (pin: string) => {
@@ -99,11 +145,15 @@ export function usePrivacyLock(
       }
       writeSessionUnlock();
       setSessionUnlocked(true);
+      setDismissedAutoModalPath(null);
       moneyVisibleHydrated.current = true;
       setMoneyVisible(false);
       setPinModalOpen(false);
       setPinError(null);
       modalOpenedPathRef.current = null;
+      // Re-run active Server Component with the new signed HttpOnly cookie so
+      // server-gated routes hydrate their real data cleanly.
+      router.refresh();
       return true;
     } catch {
       setPinError("Failed to verify PIN");
@@ -112,7 +162,7 @@ export function usePrivacyLock(
       verifyingRef.current = false;
       setVerifying(false);
     }
-  }, []);
+  }, [router]);
 
   const requestUnlock = useCallback(
     (opts?: { title?: string; description?: string }) => {
@@ -163,8 +213,11 @@ export function usePrivacyLock(
   );
 
   useEffect(() => {
-    if (!pinModalOpen) return;
     const currentPath = pathname ?? null;
+    if (dismissedAutoModalPath && dismissedAutoModalPath !== currentPath) {
+      setDismissedAutoModalPath(null);
+    }
+    if (!pinModalOpen) return;
     if (modalOpenedPathRef.current !== currentPath) {
       verifyingRef.current = false;
       setVerifying(false);
@@ -173,7 +226,7 @@ export function usePrivacyLock(
       pendingActionRef.current = null;
       modalOpenedPathRef.current = null;
     }
-  }, [pathname, pinModalOpen]);
+  }, [pathname, pinModalOpen, dismissedAutoModalPath]);
 
   const toggleMoneyVisible = useCallback(() => {
     moneyVisibleHydrated.current = true;
@@ -184,6 +237,13 @@ export function usePrivacyLock(
     clearSessionUnlock();
     setSessionUnlocked(false);
     setMoneyVisible(false);
+    setDismissedAutoModalPath(null);
+    void fetch("/api/settings/privacy/lock", {
+      method: "POST",
+      keepalive: true,
+    }).catch(() => {
+      // Ignore network error during navigation
+    });
   }, []);
 
   const state = useMemo(
@@ -193,7 +253,7 @@ export function usePrivacyLock(
       isLocked,
       sessionUnlocked,
       moneyVisible,
-      pinModalOpen,
+      pinModalOpen: effectivePinModalOpen,
       refreshSettings,
       requestUnlock,
       guardSensitiveAction,
@@ -206,7 +266,7 @@ export function usePrivacyLock(
       isLocked,
       sessionUnlocked,
       moneyVisible,
-      pinModalOpen,
+      effectivePinModalOpen,
       refreshSettings,
       requestUnlock,
       guardSensitiveAction,
@@ -218,9 +278,9 @@ export function usePrivacyLock(
   return {
     state,
     modal: {
-      open: pinModalOpen,
-      title: pinModalTitle,
-      description: pinModalDescription,
+      open: effectivePinModalOpen,
+      title: effectiveModalTitle,
+      description: effectiveModalDescription,
       error: pinError,
       loading: verifying,
       onClose: closePinModal,

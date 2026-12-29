@@ -41,7 +41,7 @@ export function PrivacyLockedOverlay({
       aria-labelledby={titleId}
     >
       <div
-        className="absolute inset-0 bg-bg-primary/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-bg-primary"
         aria-hidden
       />
       <div className="relative max-w-sm w-full border border-border bg-bg-elevated p-5 sm:p-6 text-center shadow-lg">

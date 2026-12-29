@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api/requireAuth";
 import { hashPin, validatePinFormat, verifyPin } from "@/lib/privacy/pin";
+import { clearPrivacySessionCookie } from "@/lib/privacy/serverCookie";
 import {
   getPrivacyPinHash,
   isPrivacyPinEnabled,
@@ -59,7 +60,9 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: "Current PIN is incorrect" }, { status: 403 });
       }
       await removePrivacyPinHash();
-      return NextResponse.json({ pinEnabled: false });
+      const response = NextResponse.json({ pinEnabled: false });
+      clearPrivacySessionCookie(response);
+      return response;
     }
 
     const newPin = body.pin?.trim() ?? "";
@@ -85,7 +88,9 @@ export async function PATCH(request: Request) {
 
     const nextHash = await hashPin(newPin);
     await setPrivacyPinHash(nextHash);
-    return NextResponse.json({ pinEnabled: true });
+    const response = NextResponse.json({ pinEnabled: true });
+    clearPrivacySessionCookie(response);
+    return response;
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to update privacy settings";

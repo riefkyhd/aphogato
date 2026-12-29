@@ -83,11 +83,8 @@ test.describe("Mobile App Shell, Touch Ergonomics & Flush Alignment (390x844)", 
     await page.waitForLoadState("networkidle");
 
     // SalesSectionNav is visible and horizontally scrollable without overflowing document
-    await page.goto("/dashboard/quotations");
+    await page.goto("/dashboard/pricing");
     await page.waitForLoadState("networkidle");
-    await expect(
-      bottomNav.locator('a[aria-current="page"]')
-    ).toHaveAttribute("href", "/dashboard/quotations");
     const salesNav = page.locator('nav[aria-label="Finance and sales section"]');
     await expect(salesNav).toBeVisible();
     const widths = await page.evaluate(() => ({
@@ -115,9 +112,13 @@ test.describe("Mobile App Shell, Touch Ergonomics & Flush Alignment (390x844)", 
     await expect(bottomNav).toBeVisible();
 
     const quotationLockDialog = page.locator(
-      'div[role="dialog"][aria-labelledby="quotation-lock-title"]'
+      'div[role="dialog"][aria-labelledby="quotation-lock-title"], div[role="dialog"][aria-labelledby="pin-modal-title"]'
     );
-    if (await quotationLockDialog.isVisible()) {
+    if (
+      privacyJson.pinEnabled ||
+      (await quotationLockDialog.first().isVisible()) ||
+      (await page.getByTestId("privacy-route-gate").isVisible())
+    ) {
       testInfo.annotations.push({
         type: "note",
         description: "Quotation page is locked by Privacy PIN; skipped sticky bar rect until PIN unlock.",

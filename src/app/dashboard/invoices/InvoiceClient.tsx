@@ -57,17 +57,8 @@ export function InvoiceClient({
   const searchParams = useSearchParams();
   const fromId = searchParams.get("from");
 
-  const { isLocked, requestUnlock } = usePrivacyLockContext();
+  const { isLocked } = usePrivacyLockContext();
   useBodyScrollLock(isLocked);
-
-  useEffect(() => {
-    if (isLocked) {
-      requestUnlock({
-        title: "Unlock invoices",
-        description: "Enter your privacy PIN to view and export invoices.",
-      });
-    }
-  }, [isLocked, requestUnlock]);
 
   const [selectedQuotationId, setSelectedQuotationId] = useState<string | null>(
     null
@@ -147,9 +138,23 @@ export function InvoiceClient({
     return "custom";
   }, [draft.paymentMode, draft.depositPaid, total]);
 
+  if (isLocked) {
+    return (
+      <DashboardMain>
+        <PrivacyLockedOverlay
+          titleId="invoice-lock-title"
+          title="Invoice locked"
+          description="Enter your privacy PIN to view and export invoices."
+          unlockTitle="Unlock invoices"
+          unlockDescription="Enter your privacy PIN to view and export invoices."
+        />
+      </DashboardMain>
+    );
+  }
+
   return (
     <DashboardMain>
-      <div className={cn(isLocked && "blur-md pointer-events-none select-none")}>
+      <div>
       <SalesSectionNav className="mb-6" />
 
       <header className="mb-8 border-b border-border pb-6">
@@ -546,14 +551,6 @@ export function InvoiceClient({
           </div>
         ) : null}
       </div>
-
-      <PrivacyLockedOverlay
-        titleId="invoice-lock-title"
-        title="Invoice locked"
-        description="Enter your privacy PIN to view and export invoices."
-        unlockTitle="Unlock invoices"
-        unlockDescription="Enter your privacy PIN to view and export invoices."
-      />
     </DashboardMain>
   );
 }

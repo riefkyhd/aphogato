@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api/requireAuth";
+import { getUserPreferences } from "@/lib/preferences/userPreferences";
 import { validatePinFormat, verifyPin } from "@/lib/privacy/pin";
+import { attachPrivacySessionCookie } from "@/lib/privacy/serverCookie";
 import { getPrivacyPinHash } from "@/lib/privacy/settings";
 import {
   checkRateLimit,
@@ -52,7 +54,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Incorrect PIN" }, { status: 403 });
     }
 
-    return NextResponse.json({ ok: true, pinEnabled: true });
+    const prefs = await getUserPreferences(auth.supabase, auth.user.id);
+    const response = NextResponse.json({
+      ok: true,
+      pinEnabled: true,
+      timeoutMinutes: prefs.pinSessionTimeoutMinutes,
+    });
+    attachPrivacySessionCookie(response, {
+      userId: auth.user.id,
+      pinHash: hash,
+      ttlMinutes: prefs.pinSessionTimeoutMinutes,
+    });
+    return response;
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to verify PIN";

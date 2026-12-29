@@ -19,6 +19,7 @@ import {
 } from "@/components/layout/RouteHeaderContext";
 import { TopRouteProgressBar } from "@/components/layout/TopRouteProgressBar";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { PrivacyRouteGate } from "@/components/privacy/PrivacyRouteGate";
 import { subscribeTodayEvents } from "@/lib/calendar/todayEventsSync";
 import { FEATURES } from "@/lib/features";
 import type { CalendarEvent } from "@/lib/types";
@@ -137,7 +138,9 @@ export function DashboardChrome({
           {FEATURES.todayShootsReminder ? (
             <DashboardTodayReminder initialEvents={todayEvents} />
           ) : null}
-          <div className="flex-1 min-w-0 flex flex-col">{children}</div>
+          <div className="flex-1 min-w-0 flex flex-col">
+            <PrivacyRouteGate>{children}</PrivacyRouteGate>
+          </div>
         </div>
       </div>
 

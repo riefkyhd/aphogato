@@ -123,17 +123,8 @@ export function QuotationClient({
   const queryClient = searchParams.get("client");
   const queryTitle = searchParams.get("title");
 
-  const { isLocked, requestUnlock } = usePrivacyLockContext();
+  const { isLocked } = usePrivacyLockContext();
   useBodyScrollLock(isLocked);
-
-  useEffect(() => {
-    if (isLocked) {
-      requestUnlock({
-        title: "Unlock quotations",
-        description: "Enter your privacy PIN to view and manage quotations.",
-      });
-    }
-  }, [isLocked, requestUnlock]);
 
   const [draft, setDraft] = useState<QuotationDraft>(() =>
     createBlankQuotation()
@@ -932,9 +923,23 @@ export function QuotationClient({
           ? `Creating ${peekNextRevisionQuoteNumber(discardAction.item, savedQuotations).quoteNumber} will replace the current draft in this form.`
           : "";
 
+  if (isLocked) {
+    return (
+      <DashboardMain>
+        <PrivacyLockedOverlay
+          titleId="quotation-lock-title"
+          title="Quotation locked"
+          description="Enter your privacy PIN to view and manage quotations."
+          unlockTitle="Unlock quotations"
+          unlockDescription="Enter your privacy PIN to view and manage quotations."
+        />
+      </DashboardMain>
+    );
+  }
+
   return (
     <DashboardMain>
-      <div className={cn(isLocked && "blur-md pointer-events-none select-none")}>
+      <div>
         {discardAction !== null ? (
           <QuotationConfirmDialog
             open
@@ -1748,24 +1753,24 @@ export function QuotationClient({
                 </button>
               </div>
             </div>
-            <textarea
-              ref={termsTextareaRef}
-              value={draft.terms}
-              readOnly={!editingTerms}
-              aria-readonly={!editingTerms}
-              onChange={(e) => {
-                if (editingTerms) {
-                  updateDraft({ terms: e.target.value });
-                }
-              }}
-              rows={6}
-              className={cn(
-                "input-dark w-full min-h-[140px] text-[13px] leading-relaxed transition-colors",
-                editingTerms
-                  ? "resize-y"
-                  : "resize-none bg-bg-primary/40 text-text-secondary cursor-default focus:border-border"
-              )}
-            />
+            {editingTerms ? (
+              <textarea
+                ref={termsTextareaRef}
+                value={draft.terms}
+                onChange={(e) => updateDraft({ terms: e.target.value })}
+                rows={6}
+                className="input-dark w-full min-h-[140px] resize-y text-[13px] leading-relaxed"
+              />
+            ) : (
+              <div
+                data-testid="quotation-terms-readonly"
+                className="w-full min-h-[140px] border border-border bg-bg-primary/40 px-3 py-2.5 text-[13px] leading-relaxed text-text-secondary whitespace-pre-wrap break-words"
+              >
+                {draft.terms.trim() || (
+                  <span className="text-text-muted">No terms added.</span>
+                )}
+              </div>
+            )}
           </section>
         </div>
 
@@ -1862,14 +1867,6 @@ export function QuotationClient({
         />
       ) : null}
       </div>
-
-      <PrivacyLockedOverlay
-        titleId="quotation-lock-title"
-        title="Quotation locked"
-        description="Enter your privacy PIN to view and manage quotations."
-        unlockTitle="Unlock quotations"
-        unlockDescription="Enter your privacy PIN to view and manage quotations."
-      />
     </DashboardMain>
   );
 }

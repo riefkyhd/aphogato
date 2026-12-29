@@ -4,17 +4,8 @@ import { attachRuntimeGuards } from "./helpers";
 test.describe("Quotation WhatsApp (wa.me) & Public Online Link", () => {
   test("normalizes phone numbers, pre-fills casual message, and renders toolbar/inline wa.me + link actions without overflow", async ({
     page,
-  }) => {
+  }, testInfo) => {
     const guard = attachRuntimeGuards(page);
-
-    // Ensure privacy PIN overlay does not block the quotation form during this UI test
-    await page.route("**/api/settings/privacy", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ pinEnabled: false }),
-      });
-    });
 
     await page.addInitScript(() => {
       try {
@@ -26,6 +17,28 @@ test.describe("Quotation WhatsApp (wa.me) & Public Online Link", () => {
 
     await page.goto("/dashboard/quotations");
     await page.waitForLoadState("networkidle");
+
+    const pinModal = page.locator(
+      'div[role="dialog"][aria-labelledby="pin-modal-title"]'
+    );
+    if (await pinModal.isVisible()) {
+      const e2ePin = process.env.E2E_PRIVACY_PIN?.trim();
+      if (!e2ePin) {
+        // Privacy PIN is active on the server; confirm sensitive form is withheld while locked
+        await expect(page.locator("#client-phone")).toHaveCount(0);
+        testInfo.annotations.push({
+          type: "note",
+          description:
+            "Quotations route is protected by Privacy PIN (no E2E_PRIVACY_PIN set); verified sensitive form is withheld.",
+        });
+        guard.assertClean();
+        guard.dispose();
+        return;
+      }
+      await pinModal.locator("#privacy-pin-input").fill(e2ePin);
+      await pinModal.getByRole("button", { name: /^unlock$/i }).click();
+      await expect(pinModal).toBeHidden();
+    }
 
     const phoneInput = page.locator("#client-phone");
     const nameInput = page.locator("#client-name");

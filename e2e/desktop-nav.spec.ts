@@ -240,27 +240,42 @@ test.describe("Desktop App Shell & Navigation (1440x900)", () => {
     await page.waitForURL(
       new RegExp(`/dashboard/quotations\\?id=${target.id}`)
     );
-    await expect(page.locator("#quote-number")).toHaveText(target.quote_number);
 
-    // If a second saved quotation exists, search & jump from already-mounted Quotations page
-    if (second && second.quote_number !== target.quote_number) {
-      await page
-        .getByRole("button", { name: "Open search and command palette" })
-        .click();
-      await expect(paletteDialog).toBeVisible();
-      await page.locator("#command-palette-input").fill(second.quote_number);
+    const pinModal = page.locator(
+      'div[role="dialog"][aria-labelledby="pin-modal-title"]'
+    );
+    const quoteGate = page.getByTestId("privacy-route-gate");
+    if ((await pinModal.isVisible()) || (await quoteGate.isVisible())) {
+      // Privacy PIN is active on the test account: sensitive quotation DOM must stay withheld
+      await expect(page.locator("#quote-number")).toHaveCount(0);
+      testInfo.annotations.push({
+        type: "note",
+        description:
+          "Verified CommandPalette deep-link URL and confirmed Privacy PIN gate withholds quotation DOM while locked.",
+      });
+    } else {
+      await expect(page.locator("#quote-number")).toHaveText(target.quote_number);
 
-      const secondHit = paletteDialog
-        .locator("button")
-        .filter({ hasText: second.quote_number })
-        .first();
-      await expect(secondHit).toBeVisible({ timeout: 10_000 });
-      await secondHit.click();
+      // If a second saved quotation exists, search & jump from already-mounted Quotations page
+      if (second && second.quote_number !== target.quote_number) {
+        await page
+          .getByRole("button", { name: "Open search and command palette" })
+          .click();
+        await expect(paletteDialog).toBeVisible();
+        await page.locator("#command-palette-input").fill(second.quote_number);
 
-      await page.waitForURL(
-        new RegExp(`/dashboard/quotations\\?id=${second.id}`)
-      );
-      await expect(page.locator("#quote-number")).toHaveText(second.quote_number);
+        const secondHit = paletteDialog
+          .locator("button")
+          .filter({ hasText: second.quote_number })
+          .first();
+        await expect(secondHit).toBeVisible({ timeout: 10_000 });
+        await secondHit.click();
+
+        await page.waitForURL(
+          new RegExp(`/dashboard/quotations\\?id=${second.id}`)
+        );
+        await expect(page.locator("#quote-number")).toHaveText(second.quote_number);
+      }
     }
 
     await page.evaluate(() => {

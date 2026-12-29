@@ -8,6 +8,7 @@ import { buildFinanceBreakdown } from "@/lib/finance/breakdown";
 import { normalizeExpense, normalizeIncome } from "@/lib/finance/normalize";
 import { buildFinanceSummary } from "@/lib/finance/summary";
 import { Skeleton } from "@/components/loading/Skeleton";
+import { getServerPrivacyStatus } from "@/lib/privacy/serverCookie";
 import type { CalendarEvent } from "@/lib/types";
 
 function FinanceChartFallback() {
@@ -33,8 +34,33 @@ export default async function FinancePage() {
   if (!FEATURES.finance) {
     return <FeatureDisabled label="Finance" />;
   }
-  const supabase = createServerSupabase();
   const year = new Date().getFullYear();
+  const { unlocked } = await getServerPrivacyStatus();
+
+  if (!unlocked) {
+    const emptySummary = buildFinanceSummary(year, [], []);
+    const emptyBreakdown = buildFinanceBreakdown(
+      year,
+      new Date().getMonth() + 1,
+      [],
+      [],
+      []
+    );
+    return (
+      <Suspense fallback={<FinanceChartFallback />}>
+        <FinanceClient
+          initialYear={year}
+          initialSummary={{ ...emptySummary, breakdown: emptyBreakdown }}
+          initialIncome={[]}
+          initialExpenses={[]}
+          events={[]}
+          projects={[]}
+        />
+      </Suspense>
+    );
+  }
+
+  const supabase = createServerSupabase();
 
   const [incomeRes, expenseRes, eventsRes, projectsRes] = await Promise.all([
     supabase
