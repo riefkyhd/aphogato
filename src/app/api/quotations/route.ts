@@ -72,7 +72,8 @@ export async function POST(request: Request) {
   // Graceful fallback if database migrations have not yet been applied
   if (
     error &&
-    (error.message?.includes("services") ||
+    (error.message?.includes("share_token") ||
+      error.message?.includes("services") ||
       error.message?.includes("payment_terms") ||
       error.message?.includes("currency") ||
       error.message?.includes("schema cache") ||
@@ -80,12 +81,25 @@ export async function POST(request: Request) {
       error.code === "42703")
   ) {
     const legacyPayload = { ...payload };
-    delete (legacyPayload as Record<string, unknown>).services;
-    delete (legacyPayload as Record<string, unknown>).payment_terms;
-    delete (legacyPayload as Record<string, unknown>).currency;
-    delete (legacyPayload as Record<string, unknown>).exchange_rate_to_idr;
-    delete (legacyPayload as Record<string, unknown>).exchange_rate_date;
-    delete (legacyPayload as Record<string, unknown>).total_idr;
+    if (
+      error.message?.includes("share_token") ||
+      error.code === "PGRST204" ||
+      error.code === "42703"
+    ) {
+      delete (legacyPayload as Record<string, unknown>).share_token;
+    }
+    if (
+      error.message?.includes("services") ||
+      error.message?.includes("payment_terms") ||
+      error.message?.includes("currency")
+    ) {
+      delete (legacyPayload as Record<string, unknown>).services;
+      delete (legacyPayload as Record<string, unknown>).payment_terms;
+      delete (legacyPayload as Record<string, unknown>).currency;
+      delete (legacyPayload as Record<string, unknown>).exchange_rate_to_idr;
+      delete (legacyPayload as Record<string, unknown>).exchange_rate_date;
+      delete (legacyPayload as Record<string, unknown>).total_idr;
+    }
 
     const retry = await supabase
       .from("quotations")

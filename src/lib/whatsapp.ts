@@ -1,6 +1,3 @@
-import { format, parseISO } from "date-fns";
-import { formatMoney } from "@/lib/finance/formatMoney";
-import { quotationGrandTotal } from "@/lib/quotations/calculations";
 import type { SavedQuotation } from "@/lib/quotations/db";
 import type { QuotationDraft } from "@/lib/quotations/types";
 
@@ -63,103 +60,77 @@ export function buildWhatsAppUrl(
   return `https://wa.me/${normalized}`;
 }
 
-function formatReadableDate(iso: string | null | undefined): string | null {
-  const value = iso?.trim();
-  if (!value) return null;
-  try {
-    return format(parseISO(value), "d MMM yyyy");
-  } catch {
-    return value;
-  }
+/**
+ * Build the public client-facing quotation URL (`/q/<share_token_or_id>`).
+ */
+export function buildPublicQuotationUrl(
+  origin: string,
+  quote: Pick<SavedQuotation, "id" | "share_token">
+): string {
+  const key = quote.share_token?.trim() || quote.id;
+  const base = origin.replace(/\/+$/, "");
+  return `${base}/q/${encodeURIComponent(key)}`;
 }
 
 function composeQuotationMessage({
   clientName,
   quoteNumber,
   projectTitle,
-  eventDate,
-  totalAmount,
-  currency,
-  validUntil,
+  shareUrl,
 }: {
   clientName?: string | null;
   quoteNumber?: string | null;
   projectTitle?: string | null;
-  eventDate?: string | null;
-  totalAmount?: number | null;
-  currency?: string | null;
-  validUntil?: string | null;
+  shareUrl?: string | null;
 }): string {
   const cleanName = clientName?.trim();
-  const greeting = cleanName ? `Hi ${cleanName},` : "Hi there,";
-
-  const cleanQuoteNo = quoteNumber?.trim();
   const cleanTitle = projectTitle?.trim();
-  const formattedEventDate = formatReadableDate(eventDate);
+  const cleanQuoteNo = quoteNumber?.trim();
+  const cleanUrl = shareUrl?.trim();
 
-  const quoteRef = cleanQuoteNo ? ` (${cleanQuoteNo})` : "";
-  const projectPart = cleanTitle ? ` for ${cleanTitle}` : "";
-  const datePart = formattedEventDate ? ` on ${formattedEventDate}` : "";
+  const greeting = cleanName ? `Hi ${cleanName}` : "Hi";
+  const subject = cleanTitle
+    ? `for ${cleanTitle}`
+    : cleanQuoteNo
+      ? `(${cleanQuoteNo})`
+      : "";
+  const intro = subject
+    ? `${greeting}, here's your quotation ${subject}`
+    : `${greeting}, here's your quotation`;
 
-  const lines: string[] = [
-    greeting,
-    "",
-    "Thank you for reaching out to Muhammad Hadid Photography!",
-    `Please find attached your quotation${quoteRef}${projectPart}${datePart}.`,
-  ];
-
-  const detailLines: string[] = [];
-  if (typeof totalAmount === "number" && totalAmount > 0) {
-    detailLines.push(`Total: ${formatMoney(totalAmount, currency || "IDR")}`);
-  }
-  const formattedValidUntil = formatReadableDate(validUntil);
-  if (formattedValidUntil) {
-    detailLines.push(`Valid until: ${formattedValidUntil}`);
+  if (cleanUrl) {
+    return `${intro}:\n${cleanUrl}\n\nLet me know if you have any questions!`;
   }
 
-  if (detailLines.length > 0) {
-    lines.push("", ...detailLines);
-  }
-
-  lines.push(
-    "",
-    "Please let me know if you have any questions or would like to adjust anything. Looking forward to working together!"
-  );
-
-  return lines.join("\n");
+  return `${intro}. Let me know if you have any questions!`;
 }
 
 /**
- * Build a ready-to-send WhatsApp cover message for the active QuotationDraft.
+ * Build a short, friendly WhatsApp message for the active QuotationDraft.
  */
 export function buildQuotationWhatsAppMessage(
   draft: QuotationDraft,
-  fallbackQuoteNumber?: string
+  options?: { fallbackQuoteNumber?: string; shareUrl?: string | null }
 ): string {
   return composeQuotationMessage({
     clientName: draft.clientName,
-    quoteNumber: draft.quoteNumber?.trim() || fallbackQuoteNumber,
+    quoteNumber: draft.quoteNumber?.trim() || options?.fallbackQuoteNumber,
     projectTitle: draft.projectTitle,
-    eventDate: draft.eventDate,
-    totalAmount: quotationGrandTotal(draft.lineItems),
-    currency: draft.currency,
-    validUntil: draft.validUntil,
+    shareUrl: options?.shareUrl,
   });
 }
 
 /**
- * Build a ready-to-send WhatsApp cover message for a SavedQuotation in the archive.
+ * Build a short, friendly WhatsApp message for a SavedQuotation in the archive.
  */
 export function buildSavedQuotationWhatsAppMessage(
-  quote: SavedQuotation
+  quote: SavedQuotation,
+  shareUrl?: string | null
 ): string {
   return composeQuotationMessage({
     clientName: quote.client_name,
     quoteNumber: quote.quote_number,
     projectTitle: quote.project_title,
-    eventDate: quote.event_date,
-    totalAmount: quote.subtotal,
-    currency: quote.currency,
-    validUntil: quote.valid_until,
+    shareUrl,
   });
 }

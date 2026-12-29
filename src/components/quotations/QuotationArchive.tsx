@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   GitBranchPlus,
+  Link2,
   MessageCircle,
   Receipt,
   Rocket,
@@ -15,11 +16,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { SavedQuotation } from "@/lib/quotations/db";
 import { formatMoney } from "@/lib/finance/formatMoney";
+import { getSiteUrl } from "@/lib/siteUrl";
 import {
+  buildPublicQuotationUrl,
   buildSavedQuotationWhatsAppMessage,
   buildWhatsAppUrl,
 } from "@/lib/whatsapp";
@@ -58,6 +62,13 @@ export const QuotationArchive = memo(function QuotationArchive({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [origin, setOrigin] = useState<string>(() => getSiteUrl());
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location?.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -200,9 +211,10 @@ export const QuotationArchive = memo(function QuotationArchive({
                       item.client_name?.trim() ||
                       item.project_title?.trim() ||
                       "Untitled quotation";
+                    const shareUrl = buildPublicQuotationUrl(origin, item);
                     const waUrl = buildWhatsAppUrl(
                       item.client_phone,
-                      buildSavedQuotationWhatsAppMessage(item)
+                      buildSavedQuotationWhatsAppMessage(item, shareUrl)
                     );
 
                     return (
@@ -250,6 +262,23 @@ export const QuotationArchive = memo(function QuotationArchive({
                           </p>
                         </button>
                         <div className="flex items-center shrink-0 pr-1 py-1">
+                          <Tooltip label="Copy online quotation link">
+                            <IconButton
+                              onClick={() => {
+                                void navigator.clipboard
+                                  .writeText(shareUrl)
+                                  .then(() =>
+                                    toast.success("Quotation link copied")
+                                  )
+                                  .catch(() =>
+                                    toast.error("Could not copy link")
+                                  );
+                              }}
+                              label={`Copy online link for ${item.quote_number}`}
+                            >
+                              <Link2 className="h-4 w-4" aria-hidden />
+                            </IconButton>
+                          </Tooltip>
                           {waUrl ? (
                             <Tooltip label="Send on WhatsApp">
                               <a

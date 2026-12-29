@@ -1,3 +1,4 @@
+import { nanoid } from "nanoid";
 import {
   quotationGrandTotal,
   quotationSubtotal,
@@ -14,6 +15,7 @@ import type {
 
 export type SavedQuotation = {
   id: string;
+  share_token?: string | null;
   quote_number: string;
   quote_date: string | null;
   valid_until: string | null;
@@ -82,6 +84,7 @@ export function draftToInsertPayload(
       : Math.round(grandTotal * exchangeRateToIdr);
 
   return {
+    share_token: nanoid(16),
     quote_number: quoteNumber,
     quote_date: draft.quoteDate || null,
     valid_until: draft.validUntil || null,
@@ -124,6 +127,7 @@ export function normalizeQuotation(row: Record<string, unknown>): SavedQuotation
 
   return {
     id: String(row.id),
+    share_token: row.share_token ? String(row.share_token) : null,
     quote_number: String(row.quote_number),
     quote_date: row.quote_date ? String(row.quote_date) : null,
     valid_until: row.valid_until ? String(row.valid_until) : null,

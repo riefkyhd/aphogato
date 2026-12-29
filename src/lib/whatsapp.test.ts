@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPublicQuotationUrl,
   buildQuotationWhatsAppMessage,
   buildSavedQuotationWhatsAppMessage,
   buildWhatsAppUrl,
@@ -47,7 +48,10 @@ describe("buildWhatsAppUrl", () => {
   });
 
   it("encodes message text into the query string", () => {
-    const url = buildWhatsAppUrl("+62 812 3456 7890", "Hi Andrew & Katherine!\nLine 2");
+    const url = buildWhatsAppUrl(
+      "+62 812 3456 7890",
+      "Hi Andrew & Katherine!\nLine 2"
+    );
     expect(url).toBe(
       "https://wa.me/6281234567890?text=Hi%20Andrew%20%26%20Katherine!%0ALine%202"
     );
@@ -61,6 +65,28 @@ describe("buildWhatsAppUrl", () => {
 
   it("returns null when phone is invalid", () => {
     expect(buildWhatsAppUrl("123", "Hello")).toBeNull();
+  });
+});
+
+describe("buildPublicQuotationUrl", () => {
+  it("prefers share_token when present", () => {
+    expect(
+      buildPublicQuotationUrl("https://studio.example.com/", {
+        id: "11111111-2222-3333-4444-555555555555",
+        share_token: "abc123def456gh78",
+      })
+    ).toBe("https://studio.example.com/q/abc123def456gh78");
+  });
+
+  it("falls back to UUID id when share_token is absent", () => {
+    expect(
+      buildPublicQuotationUrl("https://studio.example.com", {
+        id: "11111111-2222-3333-4444-555555555555",
+        share_token: null,
+      })
+    ).toBe(
+      "https://studio.example.com/q/11111111-2222-3333-4444-555555555555"
+    );
   });
 });
 
@@ -89,52 +115,49 @@ describe("buildQuotationWhatsAppMessage", () => {
     terms: "",
   };
 
-  it("includes client name, quote number, event, date, total, and valid until", () => {
-    const msg = buildQuotationWhatsAppMessage(baseDraft);
-    expect(msg).toContain("Hi Andrew & Katherine,");
-    expect(msg).toContain("Muhammad Hadid Photography");
-    expect(msg).toContain("(QT-2026-042)");
-    expect(msg).toContain("for Andrew & Katherine Wedding on 15 Jun 2027.");
-    expect(msg).toContain("Total: Rp 15.000.000");
-    expect(msg).toContain("Valid until: 11 Jan 2027");
+  it("builds a short casual message with the online quotation link when provided", () => {
+    const msg = buildQuotationWhatsAppMessage(baseDraft, {
+      shareUrl: "https://studio.example.com/q/abc123def456gh78",
+    });
+    expect(msg).toBe(
+      "Hi Andrew & Katherine, here's your quotation for Andrew & Katherine Wedding:\nhttps://studio.example.com/q/abc123def456gh78\n\nLet me know if you have any questions!"
+    );
   });
 
-  it("uses fallback quote number and omits missing optional fields cleanly", () => {
+  it("builds a concise casual message without link for unsaved drafts", () => {
+    const msg = buildQuotationWhatsAppMessage(baseDraft);
+    expect(msg).toBe(
+      "Hi Andrew & Katherine, here's your quotation for Andrew & Katherine Wedding. Let me know if you have any questions!"
+    );
+  });
+
+  it("falls back to quote number or plain greeting when fields are blank", () => {
     const minimal: QuotationDraft = {
       ...baseDraft,
       quoteNumber: "",
       clientName: "",
       projectTitle: "",
-      eventDate: "",
-      validUntil: "",
-      lineItems: [{ id: "i1", description: "", qty: 1, unitPrice: 0 }],
     };
 
-    const msg = buildQuotationWhatsAppMessage(minimal, "QT-2026-099");
-    expect(msg).toContain("Hi there,");
-    expect(msg).toContain("Please find attached your quotation (QT-2026-099).");
-    expect(msg).not.toContain("Total:");
-    expect(msg).not.toContain("Valid until:");
-  });
+    expect(
+      buildQuotationWhatsAppMessage(minimal, {
+        fallbackQuoteNumber: "QT-2026-099",
+      })
+    ).toBe(
+      "Hi, here's your quotation (QT-2026-099). Let me know if you have any questions!"
+    );
 
-  it("formats foreign currency totals accurately", () => {
-    const sgdDraft: QuotationDraft = {
-      ...baseDraft,
-      currency: "SGD",
-      lineItems: [
-        { id: "i1", description: "Destination shoot", qty: 1, unitPrice: 2500 },
-      ],
-    };
-
-    const msg = buildQuotationWhatsAppMessage(sgdDraft);
-    expect(msg).toContain("Total: S$2,500.00");
+    expect(buildQuotationWhatsAppMessage(minimal)).toBe(
+      "Hi, here's your quotation. Let me know if you have any questions!"
+    );
   });
 });
 
 describe("buildSavedQuotationWhatsAppMessage", () => {
-  it("builds message from a SavedQuotation archive entry", () => {
+  it("builds casual message with share link from a SavedQuotation archive entry", () => {
     const saved: SavedQuotation = {
       id: "q-1",
+      share_token: "tok123456789abcd",
       quote_number: "QT-2026-010",
       parent_id: null,
       revision: 0,
@@ -164,11 +187,12 @@ describe("buildSavedQuotationWhatsAppMessage", () => {
       updated_at: "2026-12-28T00:00:00Z",
     };
 
-    const msg = buildSavedQuotationWhatsAppMessage(saved);
-    expect(msg).toContain("Hi Rina & Budi,");
-    expect(msg).toContain("(QT-2026-010)");
-    expect(msg).toContain("for Rina & Budi Engagement on 14 Feb 2027.");
-    expect(msg).toContain("Total: Rp 8.000.000");
-    expect(msg).toContain("Valid until: 11 Jan 2027");
+    const msg = buildSavedQuotationWhatsAppMessage(
+      saved,
+      "https://studio.example.com/q/tok123456789abcd"
+    );
+    expect(msg).toBe(
+      "Hi Rina & Budi, here's your quotation for Rina & Budi Engagement:\nhttps://studio.example.com/q/tok123456789abcd\n\nLet me know if you have any questions!"
+    );
   });
 });

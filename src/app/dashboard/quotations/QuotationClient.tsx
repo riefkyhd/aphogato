@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArrowUpRight, CalendarPlus, Check, FileDown, MessageCircle, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, FileDown, Link2, MessageCircle, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -86,7 +86,9 @@ import {
   savedQuotationToDraft,
 } from "@/lib/quotations/db";
 import { waitForOffscreenPreviewMount } from "@/lib/quotations/quotationCapture";
+import { getSiteUrl } from "@/lib/siteUrl";
 import {
+  buildPublicQuotationUrl,
   buildQuotationWhatsAppMessage,
   buildWhatsAppUrl,
   normalizeWhatsAppPhone,
@@ -154,6 +156,13 @@ export function QuotationClient({
   const [exporting, setExporting] = useState(false);
   const pdfExportRef = useRef<HTMLElement>(null);
   const [saving, setSaving] = useState(false);
+  const [origin, setOrigin] = useState<string>(() => getSiteUrl());
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location?.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedQuotation | null>(null);
   const [launchTarget, setLaunchTarget] = useState<SavedQuotation | null>(null);
@@ -633,8 +642,8 @@ export function QuotationClient({
     startNewBaseDraft,
   ]);
 
-  const handleSave = useCallback(async () => {
-    if (savedId) return;
+  const handleSave = useCallback(async (): Promise<SavedQuotation | null> => {
+    if (savedId) return activeSavedQuote;
 
     setSaving(true);
     try {
@@ -671,12 +680,14 @@ export function QuotationClient({
       toast.success(
         saved.revision > 0 ? "Revision saved" : "Quotation saved"
       );
+      return saved;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
+      return null;
     } finally {
       setSaving(false);
     }
-  }, [draft, draftRevision, revisionParentId, savedId, syncQuoteUrl]);
+  }, [activeSavedQuote, draft, draftRevision, revisionParentId, savedId, syncQuoteUrl]);
 
   const handleLoadSaved = useCallback(
     (item: SavedQuotation) => {
@@ -724,6 +735,14 @@ export function QuotationClient({
     [savedQuotations]
   );
 
+  const publicQuotationUrl = useMemo(
+    () =>
+      activeSavedQuote
+        ? buildPublicQuotationUrl(origin, activeSavedQuote)
+        : null,
+    [activeSavedQuote, origin]
+  );
+
   const normalizedClientPhone = useMemo(
     () => normalizeWhatsAppPhone(draft.clientPhone),
     [draft.clientPhone]
@@ -731,9 +750,38 @@ export function QuotationClient({
 
   const whatsappUrl = useMemo(() => {
     if (!normalizedClientPhone) return null;
-    const message = buildQuotationWhatsAppMessage(draft, nextBaseQuoteNumber);
+    const message = buildQuotationWhatsAppMessage(draft, {
+      fallbackQuoteNumber: nextBaseQuoteNumber,
+      shareUrl: publicQuotationUrl,
+    });
     return buildWhatsAppUrl(normalizedClientPhone, message);
-  }, [draft, nextBaseQuoteNumber, normalizedClientPhone]);
+  }, [draft, nextBaseQuoteNumber, normalizedClientPhone, publicQuotationUrl]);
+
+  const handleCopyShareLink = useCallback(async () => {
+    const alreadySaved = Boolean(activeSavedQuote);
+    const target = activeSavedQuote ?? (await handleSave());
+    if (!target) return;
+
+    const url = buildPublicQuotationUrl(origin, target);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(
+        alreadySaved
+          ? "Quotation link copied"
+          : "Saved & quotation link copied",
+        {
+          action: {
+            label: "Open",
+            onClick: () => {
+              window.open(url, "_blank", "noopener,noreferrer");
+            },
+          },
+        }
+      );
+    } catch {
+      toast.error("Could not copy quotation link");
+    }
+  }, [activeSavedQuote, handleSave, origin]);
 
   const handleExportPdf = useCallback(async () => {
     setExporting(true);
@@ -1028,8 +1076,34 @@ export function QuotationClient({
             </Tooltip>
             <Tooltip
               label={
+                publicQuotationUrl
+                  ? "Copy online quotation link for client"
+                  : "Save & copy online quotation link for client"
+              }
+              className={toolbarButtonClass}
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                loading={saving && !publicQuotationUrl}
+                onClick={() => void handleCopyShareLink()}
+                aria-label="Copy quotation link"
+                data-testid="quotation-toolbar-copy-link"
+              >
+                {!(saving && !publicQuotationUrl) && (
+                  <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                )}
+                Link
+              </Button>
+            </Tooltip>
+            <Tooltip
+              label={
                 whatsappUrl
-                  ? "Open WhatsApp chat with pre-filled quotation message"
+                  ? publicQuotationUrl
+                    ? "Open WhatsApp with casual message & online quotation link"
+                    : "Open WhatsApp chat with pre-filled message (save first to include online link)"
                   : "Enter a valid client phone number to open WhatsApp"
               }
               className={toolbarButtonClass}
@@ -1305,12 +1379,39 @@ export function QuotationClient({
                 ) : null}
               </div>
               {normalizedClientPhone ? (
-                <p className="mt-1.5 text-[11px] text-text-muted tabular-nums">
-                  Ready:{" "}
-                  <span className="text-text-secondary">
-                    wa.me/{normalizedClientPhone}
-                  </span>{" "}
-                  · opens with pre-filled quote message
+                <p className="mt-1.5 text-[11px] text-text-muted tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    Ready:{" "}
+                    <span className="text-text-secondary">
+                      wa.me/{normalizedClientPhone}
+                    </span>
+                  </span>
+                  <span>·</span>
+                  {publicQuotationUrl ? (
+                    <>
+                      <span className="text-emerald-300/90">
+                        includes online link
+                      </span>
+                      <a
+                        href={publicQuotationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="quotation-preview-public-link"
+                        className="text-text-secondary hover:text-text-primary underline underline-offset-2"
+                      >
+                        Preview
+                      </a>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSave()}
+                      className="text-text-secondary hover:text-text-primary underline underline-offset-2 disabled:opacity-50"
+                    >
+                      Save to attach online link
+                    </button>
+                  )}
                 </p>
               ) : draft.clientPhone.trim() ? (
                 <p className="mt-1.5 text-[11px] text-amber-300/90">
