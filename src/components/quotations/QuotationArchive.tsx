@@ -11,7 +11,6 @@ import {
   Link2,
   MessageCircle,
   Receipt,
-  Rocket,
   Search,
   Trash2,
   X,
@@ -47,7 +46,6 @@ export const QuotationArchive = memo(function QuotationArchive({
   onLoad,
   onRevision,
   onFinalInvoice,
-  onLaunchProject,
   onRequestDelete,
   deletingId,
 }: {
@@ -56,7 +54,6 @@ export const QuotationArchive = memo(function QuotationArchive({
   onLoad: (item: SavedQuotation) => void;
   onRevision: (item: SavedQuotation) => void;
   onFinalInvoice: (item: SavedQuotation) => void;
-  onLaunchProject: (item: SavedQuotation) => void;
   onRequestDelete: (item: SavedQuotation) => void;
   deletingId: string | null;
 }) {
@@ -175,9 +172,9 @@ export const QuotationArchive = memo(function QuotationArchive({
           ) : (
             <>
               {items.length > 3 ? (
-                <div className="relative pt-3">
+                <div className="relative mt-3">
                   <Search
-                    className="absolute left-2.5 top-5.5 h-3.5 w-3.5 text-text-muted pointer-events-none"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted pointer-events-none"
                     aria-hidden
                   />
                   <input
@@ -191,7 +188,7 @@ export const QuotationArchive = memo(function QuotationArchive({
                     <button
                       type="button"
                       onClick={() => setSearch("")}
-                      className="absolute right-2 top-5 text-text-muted hover:text-text-primary p-0.5"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary p-1"
                       aria-label="Clear search"
                     >
                       <X className="h-3 w-3" />
@@ -308,17 +305,7 @@ export const QuotationArchive = memo(function QuotationArchive({
                                 />
                               </Link>
                             </Tooltip>
-                          ) : (
-                            <Tooltip label="Launch project">
-                              <IconButton
-                                onClick={() => onLaunchProject(item)}
-                                label={`Accept and launch project for ${item.quote_number}`}
-                                className="hover:text-status-delivered"
-                              >
-                                <Rocket className="h-4 w-4" aria-hidden />
-                              </IconButton>
-                            </Tooltip>
-                          )}
+                          ) : null}
                           <Tooltip label="Final invoice">
                             <IconButton
                               onClick={() => onFinalInvoice(item)}

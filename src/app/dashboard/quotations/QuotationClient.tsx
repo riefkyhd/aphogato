@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArrowUpRight, CalendarPlus, Check, FileDown, Link2, MessageCircle, Plus, Receipt, Rocket, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, FileDown, Link2, MessageCircle, Plus, Receipt, RotateCcw, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -39,14 +39,6 @@ const QuotationConfirmDialog = dynamic(
   () =>
     import("@/components/quotations/QuotationConfirmDialog").then(
       (m) => m.QuotationConfirmDialog
-    ),
-  { ssr: false }
-);
-
-const LaunchProjectDialog = dynamic(
-  () =>
-    import("@/components/quotations/LaunchProjectDialog").then(
-      (m) => m.LaunchProjectDialog
     ),
   { ssr: false }
 );
@@ -165,7 +157,6 @@ export function QuotationClient({
   }, []);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedQuotation | null>(null);
-  const [launchTarget, setLaunchTarget] = useState<SavedQuotation | null>(null);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [savingCalendarEvent, setSavingCalendarEvent] = useState(false);
   const [addedCalendarEvent, setAddedCalendarEvent] = useState<{
@@ -977,37 +968,19 @@ export function QuotationClient({
             </p>
           </div>
           <PageToolbarActions>
-            {activeSavedQuote ? (
-              activeSavedQuote.project_id ? (
-                <Tooltip
-                  label="Open linked project workspace"
-                  className={toolbarButtonClass}
+            {activeSavedQuote?.project_id ? (
+              <Tooltip
+                label="Open linked project workspace"
+                className={toolbarButtonClass}
+              >
+                <Link
+                  href={`/dashboard/${activeSavedQuote.project_id}`}
+                  className="btn-primary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
                 >
-                  <Link
-                    href={`/dashboard/${activeSavedQuote.project_id}`}
-                    className="btn-primary !text-[11px] !min-h-9 !px-3 !py-2 inline-flex items-center justify-center gap-1.5 w-full"
-                  >
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    Workspace
-                  </Link>
-                </Tooltip>
-              ) : (
-                <Tooltip
-                  label="Accept deal and launch project workspace"
-                  className={toolbarButtonClass}
-                >
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setLaunchTarget(activeSavedQuote)}
-                    aria-label="Launch project"
-                  >
-                    <Rocket className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    Launch
-                  </Button>
-                </Tooltip>
-              )
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  Workspace
+                </Link>
+              </Tooltip>
             ) : null}
             {FEATURES.invoices ? (
               <Tooltip label="Final payment invoice" className={toolbarButtonClass}>
@@ -1150,7 +1123,6 @@ export function QuotationClient({
             onLoad={handleLoadSaved}
             onRevision={requestRevision}
             onFinalInvoice={handleFinalInvoiceFromArchive}
-            onLaunchProject={setLaunchTarget}
             onRequestDelete={setDeleteTarget}
             deletingId={deletingId}
           />
@@ -1774,27 +1746,14 @@ export function QuotationClient({
       </div>
       {canSave || exporting || activeSavedQuote || whatsappUrl ? (
         <div className="lg:hidden sticky bottom-[calc(var(--mobile-nav-height,3.5rem)+env(safe-area-inset-bottom))] -mx-4 sm:-mx-6 mt-8 border-t border-border bg-bg-primary/95 backdrop-blur px-4 sm:px-6 py-2.5 flex gap-2 z-30">
-          {activeSavedQuote ? (
-            activeSavedQuote.project_id ? (
-              <Link
-                href={`/dashboard/${activeSavedQuote.project_id}`}
-                className="btn-primary !text-[12px] flex-1 !min-h-[44px] inline-flex items-center justify-center gap-1.5 font-medium"
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                Workspace →
-              </Link>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1 !min-h-[44px]"
-                onClick={() => setLaunchTarget(activeSavedQuote)}
-                aria-label="Launch project"
-              >
-                <Rocket className="h-3.5 w-3.5 mr-1.5" aria-hidden />
-                Launch
-              </Button>
-            )
+          {activeSavedQuote?.project_id ? (
+            <Link
+              href={`/dashboard/${activeSavedQuote.project_id}`}
+              className="btn-primary !text-[12px] flex-1 !min-h-[44px] inline-flex items-center justify-center gap-1.5 font-medium"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              Workspace →
+            </Link>
           ) : null}
           <Button
             type="button"
@@ -1838,27 +1797,6 @@ export function QuotationClient({
             </Button>
           ) : null}
         </div>
-      ) : null}
-      {launchTarget ? (
-        <LaunchProjectDialog
-          open={Boolean(launchTarget)}
-          quote={launchTarget}
-          onClose={() => setLaunchTarget(null)}
-          onLaunched={(projectId) => {
-            const launchedId = launchTarget?.id;
-            if (launchedId) {
-              setSavedQuotations((prev) =>
-                prev.map((q) =>
-                  q.id === launchedId
-                    ? { ...q, project_id: projectId, status: "accepted" }
-                    : q
-                )
-              );
-            }
-            startRouteProgress();
-            router.push(`/dashboard/${projectId}`);
-          }}
-        />
       ) : null}
       {calendarModalOpen ? (
         <EventFormModal
